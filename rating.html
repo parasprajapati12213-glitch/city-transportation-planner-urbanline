@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>UrbanLine — Rate Your Ride</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800;900&family=Poppins:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #F7F7F7; color: #000; font-family: 'Poppins', sans-serif;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-height: 100vh; padding: 20px; -webkit-font-smoothing: antialiased;
+    }
+    button { font-family: 'Poppins', sans-serif; cursor: pointer; border: none; background: none; }
+
+    .rating-card {
+      width: 100%; max-width: 480px; background: #fff;
+      border: 1px solid #E8E8E8; border-radius: 20px;
+      padding: 36px 32px; box-shadow: 0 10px 40px rgba(0,0,0,0.05);
+      animation: fadeInUp 0.5s ease both;
+    }
+    @keyframes fadeInUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+
+    .rating-header { text-align: center; margin-bottom: 24px; }
+    .rating-header h1 { font-family: 'Playfair Display', serif; font-size: 1.8rem; margin-bottom: 6px; color: #000; }
+    .rating-header p  { color: #666; font-size: 0.9rem; }
+
+    /* ── DRIVER ── */
+    .driver-mini {
+      display: flex; align-items: center; gap: 14px;
+      background: #FAFAFA; border: 1px solid #E8E8E8;
+      border-radius: 12px; padding: 16px; margin-bottom: 24px;
+    }
+    .driver-mini .ava { font-size: 2.2rem; }
+    .driver-mini .info { flex: 1; }
+    .driver-mini .info h3 { font-family: 'Playfair Display', serif; font-size: 1.1rem; color: #000; margin-bottom: 2px; }
+    .driver-mini .info p { font-size: 0.82rem; color: #666; }
+
+    /* ── STARS ── */
+    .rating-section { margin-bottom: 24px; text-align: center; }
+    .rating-label { font-size: 0.8rem; color: #888; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 600; margin-bottom: 12px; }
+    .stars { display: flex; gap: 12px; justify-content: center; }
+    .star { font-size: 2.5rem; cursor: pointer; color: #E0E0E0; transition: all 0.15s; user-select: none; }
+    .star.hover, .star.active { color: #C8960C; transform: scale(1.1); }
+    .star-text { font-size: 0.85rem; color: #C8960C; min-height: 20px; margin-top: 8px; font-weight: 600; }
+
+    /* ── TAGS ── */
+    .quick-tags { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 24px; }
+    .quick-tag {
+      padding: 8px 16px; border-radius: 40px; border: 1.5px solid #E0E0E0;
+      font-size: 0.82rem; font-weight: 500; color: #555; background: #fff;
+      transition: all 0.15s;
+    }
+    .quick-tag:hover { border-color: #000; color: #000; }
+    .quick-tag.active { background: #000; color: #fff; border-color: #000; }
+
+    /* ── COMMMENT ── */
+    .form-textarea {
+      width: 100%; background: #FAFAFA; border: 1.5px solid #E8E8E8;
+      border-radius: 12px; padding: 14px; font-family: 'Poppins', sans-serif;
+      font-size: 0.9rem; color: #000; resize: vertical; min-height: 90px;
+      outline: none; transition: all 0.2s; margin-bottom: 24px;
+    }
+    .form-textarea:focus { border-color: #000; background: #fff; }
+
+    /* ── BTNS ── */
+    .btn-submit {
+      width: 100%; padding: 14px; background: #000; color: #fff; border-radius: 10px;
+      font-size: 0.95rem; font-weight: 600; transition: background 0.2s; margin-bottom: 12px;
+    }
+    .btn-submit:hover { background: #333; }
+    .btn-skip {
+      width: 100%; padding: 12px; background: #fff; color: #555; border: 1.5px solid #E0E0E0;
+      border-radius: 10px; font-size: 0.9rem; font-weight: 500; transition: all 0.15s;
+    }
+    .btn-skip:hover { background: #F3F3F3; color: #000; }
+
+    /* ── SUCCESS ── */
+    .submit-success { display: none; text-align: center; }
+    .submit-success.show { display: block; animation: fadeInUp 0.5s ease; }
+    .success-icon { font-size: 4rem; margin-bottom: 16px; }
+    .submit-success h2 { font-family: 'Playfair Display', serif; font-size: 1.8rem; margin-bottom: 8px; }
+    .submit-success p { color: #666; font-size: 0.9rem; margin-bottom: 24px; }
+    .btn-home { display: inline-block; padding: 12px 24px; background: #000; color: #fff; border-radius: 8px; font-weight: 600; text-decoration: none; }
+  </style>
+</head>
+<body>
+
+  <div class="rating-card">
+    <div id="ratingForm">
+      <div class="rating-header">
+        <h1>Rate Your Ride ⭐</h1>
+        <p>Your feedback helps us improve every trip.</p>
+      </div>
+
+      <div class="driver-mini" id="driverMini">
+        <div class="ava" id="rAva">🚕</div>
+        <div class="info">
+          <h3 id="rName">Driver Name</h3>
+          <p id="rVeh">Vehicle</p>
+        </div>
+      </div>
+
+      <div class="rating-section">
+        <div class="rating-label">How was your driver?</div>
+        <div class="stars" id="dStars">
+          <span class="star" data-v="1">★</span><span class="star" data-v="2">★</span>
+          <span class="star" data-v="3">★</span><span class="star" data-v="4">★</span>
+          <span class="star" data-v="5">★</span>
+        </div>
+        <div class="star-text" id="dText">Tap to rate</div>
+      </div>
+
+      <div class="quick-tags" id="qTags">
+        <button class="quick-tag">🛡️ Safe Driving</button>
+        <button class="quick-tag">😊 Friendly</button>
+        <button class="quick-tag">⏱️ On Time</button>
+        <button class="quick-tag">🧹 Clean Vehicle</button>
+        <button class="quick-tag">💺 Comfortable</button>
+      </div>
+
+      <textarea id="commentBox" class="form-textarea" placeholder="Add a comment..."></textarea>
+
+      <button class="btn-submit" onclick="submitBtn()">Submit Feedback</button>
+      <button class="btn-skip" onclick="skip()">Skip for now</button>
+    </div>
+
+    <div class="submit-success" id="successState">
+      <div class="success-icon">🙏</div>
+      <h2>Thank You!</h2>
+      <p>Your feedback helps us serve Gwalior better.</p>
+      <a href="home.html" class="btn-home">🏠 Back to Home</a>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script>
+    const trip = App.trip;
+    if (trip && trip.driver) {
+      document.getElementById('rAva').textContent = trip.driver.avatar;
+      document.getElementById('rName').textContent = trip.driver.name;
+      document.getElementById('rVeh').textContent = trip.driver.vehicle;
+    } else {
+      document.getElementById('rAva').textContent = '🚌';
+      document.getElementById('rName').textContent = 'City Bus';
+      document.getElementById('rVeh').textContent = 'Gwalior Transport';
+    }
+
+    const labels = ['Poor','Average','Good','Very Good','Excellent!'];
+    let v = 0;
+    const stars = document.querySelectorAll('.star');
+    const txt = document.getElementById('dText');
+
+    stars.forEach(s => {
+      s.onmouseenter = () => { stars.forEach((el,i) => el.classList.toggle('hover', i < s.dataset.v)); };
+      s.onmouseleave = () => { stars.forEach(el => el.classList.remove('hover')); };
+      s.onclick = () => {
+        v = s.dataset.v;
+        stars.forEach((el,i) => el.classList.toggle('active', i < v));
+        txt.textContent = labels[v-1];
+      };
+    });
+
+    document.querySelectorAll('.quick-tag').forEach(t => {
+      t.onclick = () => t.classList.toggle('active');
+    });
+
+    function submitBtn() {
+      if(v === 0) { alert('Please select a star rating first'); return; }
+      document.getElementById('ratingForm').style.display = 'none';
+      document.getElementById('successState').classList.add('show');
+      App.clearSession();
+      setTimeout(() => { window.location.href = 'home.html'; }, 3000);
+    }
+    function skip() {
+      App.clearSession();
+      window.location.href = 'home.html';
+    }
+  </script>
+</body>
+</html>

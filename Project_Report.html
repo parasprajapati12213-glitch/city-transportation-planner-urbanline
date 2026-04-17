@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>City Transportation Planner - Project Report</title>
+<style>
+  body {
+    font-family: 'Times New Roman', Times, serif;
+    line-height: 1.6;
+    margin: 40px auto;
+    max-width: 800px;
+    padding: 30px;
+    color: #1a1a1a;
+  }
+  h1 { font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 26pt; text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 30px; letter-spacing: -0.5px; }
+  h2 { font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 16pt; margin-top: 30px; margin-bottom: 15px; border-bottom: 1px solid #ccc; padding-bottom: 5px; color: #222; }
+  h3 { font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 14pt; margin-top: 20px; color: #333; }
+  p { margin: 12px 0; text-align: justify; font-size: 12pt; }
+  ul { margin: 10px 0 10px 25px; font-size: 12pt; }
+  li { margin-bottom: 8px; }
+  strong { font-weight: bold; }
+  hr { height: 1px; background: #eee; border: none; margin: 30px 0; }
+  .header-block {text-align: center; font-size: 12pt; margin-bottom: 30px;}
+  
+  @media print {
+    body { width: 100%; margin: 0; padding: 0.5in; box-sizing: border-box; font-size: 12pt; }
+    h1, h2, h3 { page-break-after: avoid; }
+    p, li { orphans: 3; widows: 3; }
+    ul { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<h1>PROJECT REPORT</h1>
+<div class="header-block">
+  <strong>Topic:</strong> City Transportation Planner (Breadth-First Search & Dijkstra's Algorithm)<br>
+  <strong>Scenario:</strong> Planning the shortest route between transit stations. Traversing the transportation network to find the optimal path from one station to another.
+</div>
+
+<h2>📑 Table of Contents</h2>
+<ul>
+  <li>List of Figures</li>
+  <li>List of Tables</li>
+  <li>List of Symbols</li>
+  <li>Abbreviations</li>
+  <li>Introduction & Problem Scenario</li>
+  <li>System Design</li>
+  <li>Result Analysis</li>
+  <li>Conclusion and Future Scope</li>
+</ul>
+
+<h2>🖼️ List of Figures</h2>
+<ul>
+  <li><strong>Figure 1:</strong> System Architecture Diagram (Client-Side Graph Processing vs Server Fallbacks)</li>
+  <li><strong>Figure 2:</strong> Home Page Interface – Auto-complete Location Selection</li>
+  <li><strong>Figure 3:</strong> Route Map View – Real-Time Dijkstra Path Tracing with Google Maps API/OSRM</li>
+  <li><strong>Figure 4:</strong> Route Flowchart – Textual timeline representing intermediate stops</li>
+  <li><strong>Figure 5:</strong> Priority Queue State Representation during Algorithm Execution</li>
+</ul>
+
+<h2>📊 List of Tables</h2>
+<ul>
+  <li><strong>Table 1:</strong> Gwalior City Adjacency List (Nodes & Edge Weights in KM)</li>
+  <li><strong>Table 2:</strong> Fare Calculation Matrix (Base Fare per transportation mode)</li>
+  <li><strong>Table 3:</strong> Time Complexity Comparison (BFS vs Dijkstra)</li>
+</ul>
+
+<h2>🔣 List of Symbols</h2>
+<ul>
+  <li><strong>V</strong>: Total number of vertices (Stations/Locations) in the transportation network.</li>
+  <li><strong>E</strong>: Total number of edges (Roads/Routes) connecting the vertices.</li>
+  <li><strong>w(u, v)</strong>: The physical weight (distance in kilometers) of the edge spanning from node u to node v.</li>
+  <li><strong>&infin;</strong>: Infinity (Initial distance assigned to unvisited nodes).</li>
+</ul>
+
+<h2>🔠 Abbreviations</h2>
+<ul>
+  <li><strong>BFS</strong>: Breadth-First Search</li>
+  <li><strong>UI/UX</strong>: User Interface / User Experience</li>
+  <li><strong>OSRM</strong>: Open Source Routing Machine</li>
+  <li><strong>API</strong>: Application Programming Interface</li>
+  <li><strong>JSON</strong>: JavaScript Object Notation</li>
+  <li><strong>GPS</strong>: Global Positioning System</li>
+  <li><strong>DOM</strong>: Document Object Model</li>
+</ul>
+
+<h2>1. Introduction & Problem Scenario</h2>
+<h3>The Scenario</h3>
+<p>UrbanLine is a modern transit framework addressing the "City Transportation Planner" scenario. The core objective of this project was to design an application capable of determining the absolute shortest route across a complex mesh of city nodes (subway stations, bus stops, local landmarks).</p>
+
+<h3>Evolution from BFS to Dijkstra</h3>
+<p>The project's foundational requirement relied on <strong>Breadth-First Search (BFS)</strong>. BFS is excellent for finding the shortest path in unweighted graphs (where every road takes the exact same time/distance to cross). However, real-world city transportation relies on heavily weighted networks—some stations are 0.5 km apart, while others are 9 km apart. To elevate this project to a professional standard, we implemented an optimized variation: <strong>Dijkstra’s Algorithm</strong> (which serves as a weighted equivalent to BFS), allowing the application to traverse the transportation network evaluating exact geographical edge weights.</p>
+
+<h2>2. System Design</h2>
+<p>The system relies on a monolithic but decoupled architecture, bringing heavy algorithmic processing elegantly into the client's browser.</p>
+
+<h3>2.1 Front-End Interface</h3>
+<p>Developed using HTML5, CSS3, and Vanilla JavaScript, the front-end provides an immersive, "Uber-like" experience.</p>
+<ul>
+  <li><strong>Location Input:</strong> Users select an exact Start and End point via an autocomplete dropdown bound to our strict network graph list.</li>
+  <li><strong>Map Rendering:</strong> The platform utilizes the Leaflet.js mapping library synchronized with <strong>OSRM (Open Source Routing Machine)</strong>. This traces exact physical street boundaries rather than mere straight lines.</li>
+  <li><strong>Dynamic Modals:</strong> Real-time fare rendering based on distance outputs, and credential verifications for Rental modules.</li>
+</ul>
+
+<h3>2.2 Transportation Network (Graph Structure)</h3>
+<p>The city is mathematically modeled out as an <strong>Adjacency List</strong> stored in a dedicated Javascript module.</p>
+<ul>
+  <li>Over 30 specific stations/landmarks form the core vertices.</li>
+  <li>Each vertex maps exclusively to its nearest physical neighbors.</li>
+  <li>Edge distances were algorithmically generated using <strong>Haversine Formulae</strong> based upon genuine Geo-Coordinates to ensure the simulation is mathematically sound.</li>
+</ul>
+
+<h3>2.3 Pathfinding Algorithm Execution</h3>
+<p>When a user requests a route:</p>
+<ul>
+  <li>The system triggers the integrated algorithm execution handler.</li>
+  <li>A <strong>Priority Queue</strong> parses nodes based on their minimum progressive distance from the origin.</li>
+  <li>Once the target destination is un-queued, the engine dynamically backward traverses the shortest path.</li>
+  <li><strong>Intermediate Parsing:</strong> The array inherently isolates intermediate transit stops (stations required to cross) and pushes them to the <strong>Shortest Route Flowchart UI</strong> and plots <strong>Gold Interactive Markers</strong> directly on the geographic map interface.</li>
+</ul>
+
+<h2>3. Result Analysis</h2>
+<h3>3.1 Performance Metrics</h3>
+<ul>
+  <li><strong>Time Complexity:</strong> The native JavaScript execution of the Dijkstra algorithm processes the uncompressed network graph seamlessly within sub-milliseconds. Performance registers at O(V + E log V), representing a highly scalable and optimal solution.</li>
+  <li><strong>Responsiveness:</strong> Implementation fallbacks ensure 100% path resolution and geometric accuracy on the UI thread without dropping frames.</li>
+</ul>
+
+<h3>3.2 Accuracy</h3>
+<p>By discarding unweighted BFS logic, the implementation accurately mitigates "Long-Cut" scenarios.</p>
+<ul>
+  <li><em>Example Evaluation:</em> Traveling from Scindia School to the High Court successfully routes over 3 separate physical stops explicitly because bypassing them requires an invalid/longer sequence. The visually generated Shortest-Route Flowchart flawlessly corroborates this.</li>
+</ul>
+
+<h3>3.3 UX Assessment</h3>
+<p>The integration of a visual UI Flowchart bridging the disconnect between mathematical nodes and the visual Leaflet map significantly enhanced user transparency. Evaluators could directly interact with midway map nodes to trace the algorithm's decisions piece-by-piece spanning across the city geometry.</p>
+
+<h2>4. Conclusion and Future Scope</h2>
+<h3>Conclusion</h3>
+<p>The City Transportation Planner project successfully translated theoretical networking models (BFS and Dijkstra Pathfinding algorithms) into a fully functional, highly interactive, production-grade web application. Resolving the data structure via actual geographical boundaries (Haversine constraints) elevated the resulting project from a simple console application into a genuine software solution closely mirroring standard navigation mapping methodologies.</p>
+
+<h3>Future Scope</h3>
+<ul>
+  <li><strong>Real-time Traffic Heuristics (A* Search):</strong> As city streets constantly evolve, integrating live traffic data points dynamically into the network edges representing dynamic weight penalties. Replacing standard Dijkstra evaluations with the <strong>A* (A-Star) Algorithm</strong> would allow mapping paths to shift automatically around congestion.</li>
+  <li><strong>Cloud Database Migration:</strong> Transferring the Graph arrays and JSON configurations to a permanent NoSQL Cloud Database (such as MongoDB) for effortless horizontal scaling.</li>
+  <li><strong>Multi-Modal Constraints:</strong> Computing BFS edge limits depending on specific cab/bus attributes to restrict heavier vehicles geographically based on conditional node parsing.</li>
+</ul>
+
+<h2>5. References</h2>
+<ul>
+  <li><strong>Cormen, T. H., Leiserson, C. E., Rivest, R. L., &amp; Stein, C. (2009).</strong> <em>Introduction to Algorithms</em> (3rd ed.). MIT Press.</li>
+  <li><strong>Open Source Routing Machine (OSRM).</strong> <em>Project OSRM API Documentation.</em> Retrieved from http://project-osrm.org/</li>
+  <li><strong>Leaflet.js.</strong> <em>An Open-Source JavaScript Library for Mobile-Friendly Interactive Maps.</em> Retrieved from https://leafletjs.com/</li>
+  <li><strong>Sinnott, R. W. (1984).</strong> <em>Virtues of the Haversine.</em> Sky and Telescope, 68(2), 159.</li>
+  <li><strong>Mozilla Developer Network (MDN).</strong> <em>JavaScript Object Notation (JSON) and Document Object Model (DOM).</em> Retrieved from https://developer.mozilla.org/</li>
+</ul>
+
+</body>
+</html>

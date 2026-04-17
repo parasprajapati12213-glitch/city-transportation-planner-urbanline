@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>UrbanLine — Live Tracking</title>
+  <meta name="description" content="Track your urban ride live on Gwalior map."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800;900&family=Poppins:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { overflow: hidden; height: 100vh; background: #F7F7F7; color: #000; font-family: 'Poppins', sans-serif; -webkit-font-smoothing: antialiased; }
+    button { font-family: 'Poppins', sans-serif; cursor: pointer; border: none; background: none; }
+
+    /* ── MAP ── */
+    #liveMap { width: 100vw; height: 100vh; position: absolute; top:0; left:0; z-index:1; }
+
+    /* ── TOP BAR ── */
+    .tracking-topbar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 600;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 20px;
+      background: rgba(255,255,255,0.95); backdrop-filter: blur(10px);
+      border-bottom: 1px solid #E8E8E8;
+    }
+    .tracking-brand { font-family: 'Playfair Display', serif; font-weight: 900; font-size: 1.2rem; color: #000; }
+    .tracking-status { font-size: 0.8rem; color: #16A34A; display: flex; align-items: center; gap: 6px; font-weight: 600; }
+    .tracking-status .dot { width:8px;height:8px;background:#16A34A;border-radius:50%;animation:pulse 1.2s infinite; }
+    @keyframes pulse { 0%,100% {opacity:1;transform:scale(1);} 50% {opacity:0.5;transform:scale(1.4);} }
+
+    .btn-steps {
+      padding: 6px 12px; border: 1.5px solid #E0E0E0; border-radius: 6px;
+      font-size: 0.8rem; font-weight: 500; color: #000; transition: background 0.15s; background: #fff;
+    }
+    .btn-steps:hover { background: #F3F3F3; }
+
+    /* ── BOTTOM PANEL ── */
+    .tracking-panel {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 600;
+      background: #fff; border-top: 1px solid #E8E8E8;
+      border-radius: 20px 20px 0 0; padding: 20px 20px 36px;
+      box-shadow: 0 -4px 30px rgba(0,0,0,0.08);
+      transition: transform 0.4s ease;
+      max-width: 600px; margin: 0 auto;
+    }
+    .panel-handle { width: 44px; height: 5px; background: #E0E0E0; border-radius: 3px; margin: 0 auto 20px; cursor: pointer; }
+
+    /* ── PROGRESS ── */
+    .trip-progress-bar { height: 6px; background: #F0F0F0; border-radius: 3px; overflow: hidden; margin-bottom:16px; }
+    .trip-progress-fill { height: 100%; background: #000; border-radius: 3px; transition: width 0.5s ease; width: 0%; }
+
+    /* ── STATS ── */
+    .trip-stats { display: flex; justify-content: space-around; margin-bottom: 20px; }
+    .stat-item  { text-align: center; }
+    .stat-value { font-family: 'Space Mono', monospace; font-size: 1.25rem; font-weight: 700; color: #000; }
+    .stat-label { font-size: 0.7rem; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin-top: 2px; font-weight: 600; }
+
+    /* ── CURRENT STEP ── */
+    .current-step-banner {
+      background: #F0FDF4; border: 1.5px solid #16A34A;
+      border-radius: 10px; padding: 12px 14px; margin-bottom: 16px;
+      font-size: 0.88rem; color: #16A34A; font-weight: 500;
+    }
+    .current-step-banner strong { color: #000; font-weight: 700; }
+
+    /* ── DRIVER STRIP ── */
+    .driver-strip {
+      display: flex; align-items: center; gap: 12px;
+      background: #FAFAFA; border: 1.5px solid #F0F0F0; border-radius: 12px;
+      padding: 12px 16px; margin-bottom: 18px;
+    }
+    .driver-strip .avatar { font-size: 1.8rem; }
+    .driver-strip .info   { flex: 1; }
+    .driver-strip .info strong { font-size: 0.95rem; font-family: 'Playfair Display', serif; color: #000; display: block; }
+    .driver-strip .info small  { font-size: 0.78rem; color: #666; }
+    .driver-strip .rating { font-size: 1rem; color: #F59E0B; font-weight: 600; }
+
+    /* ── ROUTE STEPS ── */
+    .steps-container { max-height: 0; overflow: hidden; transition: max-height 0.4s ease; }
+    .steps-container.open { max-height: 240px; overflow-y: auto; margin-bottom: 16px; }
+    .route-step { display: flex; gap: 10px; margin-bottom: 10px; opacity: 1; transition: opacity 0.3s; }
+    .step-dot { background: #000; color: #fff; width: 22px; height: 22px; border-radius: 50%; font-size: 0.65rem; display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0; }
+    .step-content h4 { font-family: 'Playfair Display', serif; font-size: 0.95rem; margin: 0; }
+    .step-content p { font-size: 0.75rem; color: #888; margin: 0; }
+
+    /* ── BTNS ── */
+    .tracking-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn-action {
+      padding: 12px; border-radius: 8px; font-size: 0.88rem; font-weight: 600;
+      text-align: center; transition: all 0.15s;
+    }
+    .btn-action--outline { border: 1.5px solid #E0E0E0; color: #000; background: transparent; }
+    .btn-action--outline:hover { background: #F3F3F3; }
+    .btn-action--primary { background: #000; color: #fff; border: none; }
+    .btn-action--primary:hover { background: #333; }
+
+    /* ── TOAST ── */
+    .toast {
+      position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(10px);
+      background: #111; color: #fff; padding: 10px 22px; border-radius: 8px;
+      font-size: 0.84rem; font-weight: 500; opacity: 0; pointer-events: none;
+      transition: opacity 0.24s, transform 0.24s; z-index: 9999;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+  <div id="liveMap"></div>
+
+  <div class="tracking-topbar">
+    <span class="tracking-brand">UrbanLine</span>
+    <div class="tracking-status">
+      <div class="dot"></div>
+      <span id="trackingLabel">Connecting...</span>
+    </div>
+    <button class="btn-steps" onclick="toggleSteps()">📋 Steps</button>
+  </div>
+
+  <div class="tracking-panel" id="trackingPanel">
+    <div class="panel-handle" onclick="togglePanel()"></div>
+
+    <div class="trip-progress-bar">
+      <div class="trip-progress-fill" id="progressFill"></div>
+    </div>
+
+    <div class="trip-stats">
+      <div class="stat-item">
+        <div class="stat-value" id="statDist">0.0 km</div>
+        <div class="stat-label">Covered</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value" id="statEta" style="color:#C8960C;">—</div>
+        <div class="stat-label">ETA</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-value" id="statFare">₹0</div>
+        <div class="stat-label">Running Fare</div>
+      </div>
+    </div>
+
+    <div class="current-step-banner" id="currentStepBanner">
+      📍 Starting ride from <strong id="currentStepText">pickup location</strong>
+    </div>
+
+    <div class="driver-strip" id="driverStrip">
+      <div class="avatar" id="stripAvatar">🚕</div>
+      <div class="info">
+        <strong id="stripName">Driver</strong>
+        <small id="stripVehicle">Vehicle</small>
+      </div>
+      <div class="rating">★ <span id="stripRating">—</span></div>
+    </div>
+
+    <div class="steps-container" id="stepsContainer">
+      <div id="routeStepsEl"></div>
+    </div>
+
+    <div class="tracking-btns">
+      <button class="btn-action btn-action--outline" id="callBtn" onclick="callDriver()">📞 Call Driver</button>
+      <button class="btn-action btn-action--primary" id="endBtn" onclick="endTrip()">🏁 End Trip</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toastEl"></div>
+
+  <script src="js/app.js"></script>
+  <script src="js/fare.js"></script>
+  <script>
+    if (!App.user && localStorage.getItem('ul_username')) {
+      App.user = { name: localStorage.getItem('ul_username'), phone: '' };
+    }
+    if (!App.user) { window.location.href = 'home.html'; }
+    const trip = App.trip;
+    if (!trip) { window.location.href = 'home.html'; }
+
+    // COORDS
+    const GWL_COORDS = {
+      "Gwalior Fort":{lat:26.2344,lng:78.1701},"Jai Vilas Palace":{lat:26.2064,lng:78.1801},"Gwalior Junction":{lat:26.2183,lng:78.1828},
+      "Gwalior Airport":{lat:26.2934,lng:78.2278},"New Bus Stand":{lat:26.2102,lng:78.1638},"Old Bus Stand":{lat:26.2148,lng:78.1822},
+      "City Center Mall":{lat:26.2199,lng:78.2050},"GRMC Hospital":{lat:26.2101,lng:78.1770},"Lashkar":{lat:26.2125,lng:78.1815},
+      "Madhoganj":{lat:26.2170,lng:78.1780},"Phool Bagh":{lat:26.2138,lng:78.1796},"Maharajpura":{lat:26.2915,lng:78.2102},
+      "Agra": { lat: 27.1767, lng: 78.0081 }, "Jhansi": { lat: 25.4484, lng: 78.5685 }, "Morena": { lat: 26.4947, lng: 78.0051 },
+      "Datia": { lat: 25.6669, lng: 78.4632 }, "Dholpur": { lat: 26.7011, lng: 77.8932 }, "Shivpuri": { lat: 25.4332, lng: 77.6538 }
+    };
+    function getC(n){ return GWL_COORDS[n] || {lat:26.2183,lng:78.1828}; }
+
+    // Initialization overrides based on mode
+    const srv = App.booking?.serviceType || 'ride';
+    const d = trip.driver;
+    
+    if (srv === 'rent') {
+      document.getElementById('currentStepText').textContent = trip.mode + ' Pickup';
+      document.getElementById('endBtn').innerHTML = '🏁 End Rental';
+      document.getElementById('callBtn').innerHTML = '📞 Call Owner';
+      if(d) {
+        document.getElementById('stripAvatar').textContent = '🏷️';
+        document.getElementById('stripName').textContent = d.name + ' Agencies';
+        document.getElementById('stripVehicle').textContent = `${d.vehicle} · Verified`;
+        document.getElementById('stripRating').textContent = 'Top Partner';
+      }
+    } else if (srv === 'parcel') {
+      document.getElementById('currentStepText').textContent = 'Package Pickup';
+      document.getElementById('endBtn').innerHTML = '🏁 Confirm Delivery';
+      document.getElementById('callBtn').innerHTML = '📞 Call Partner';
+      if(d) {
+        document.getElementById('stripAvatar').textContent = '📦';
+        document.getElementById('stripName').textContent = d.name;
+        document.getElementById('stripVehicle').textContent = `Delivery Partner`;
+        document.getElementById('stripRating').textContent = d.rating;
+      }
+    } else {
+      document.getElementById('currentStepText').textContent = trip.from;
+      if (d) {
+        document.getElementById('stripAvatar').textContent = d.avatar || '👨‍✈️';
+        document.getElementById('stripName').textContent = d.name;
+        document.getElementById('stripVehicle').textContent = `${d.vehicle} · ${d.plate}`;
+        document.getElementById('stripRating').textContent = d.rating;
+      } else {
+        document.getElementById('stripAvatar').textContent = '🚌';
+        document.getElementById('stripName').textContent = 'City Bus';
+        document.getElementById('stripVehicle').textContent = 'Gwalior City Transport';
+        document.getElementById('stripRating').textContent = '—';
+      }
+    }
+    
+    // Convert rental offset correctly for map parsing if rent
+    const map = L.map('liveMap', { zoomControl: false, attributionControl: false });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+    let pointTo = getC(trip.to);
+    const pointFrom = getC(trip.from);
+    if(srv === 'rent'){
+      // To bypass invalid lat lng for rental package string
+      pointTo = { lat: pointFrom.lat + 0.01, lng: pointFrom.lng + 0.01 };
+    }
+    const latlngs   = [[pointFrom.lat, pointFrom.lng], [pointTo.lat, pointTo.lng]];
+
+    L.polyline(latlngs, { color: '#E0E0E0', weight: 5, dashArray: '8,8' }).addTo(map);
+    const completedLine = L.polyline([], { color: '#000', weight: 5 }).addTo(map);
+
+    const sIcon = L.divIcon({ html:`<div style="background:#000;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 5px rgba(0,0,0,0.3);"></div>`, iconSize:[14,14], className:''});
+    const eIcon = L.divIcon({ html:`<div style="background:#16A34A;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 5px rgba(0,0,0,0.3);"></div>`, iconSize:[14,14], className:''});
+    L.marker(latlngs[0], {icon:sIcon}).addTo(map).bindPopup('📍 '+trip.from);
+    L.marker(latlngs[1], {icon:eIcon}).addTo(map).bindPopup('🏁 '+trip.to);
+
+    const vIcon = L.divIcon({ html:`<div style="font-size:2rem;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.5));">🚕</div>`, iconSize:[30,30], className:''});
+    const vMarker = L.marker(latlngs[0], {icon:vIcon, zIndexOffset:1000}).addTo(map);
+
+    map.fitBounds(L.latLngBounds(latlngs), { padding: [80, 80] });
+
+    // Steps
+    const stepsEl = document.getElementById('routeStepsEl');
+    [trip.from, trip.to].forEach((n,i) => {
+      const div = document.createElement('div');
+      div.className = 'route-step';
+      div.innerHTML = `<div class="step-dot">${i+1}</div><div class="step-content"><h4>${n}</h4><p>Gwalior</p></div>`;
+      stepsEl.appendChild(div);
+    });
+
+    let currentSegment = 0, interp = 0, running = true;
+    document.getElementById('trackingLabel').textContent = 'En route';
+    document.getElementById('statEta').textContent = trip.eta + 'm';
+
+    function animate() {
+      if (!running) return;
+      if (currentSegment >= latlngs.length - 1) { finishTrip(); return; }
+      interp += 0.005;
+      if (interp >= 1) { interp = 0; currentSegment++; if(currentSegment >= latlngs.length-1) { finishTrip(); return; } }
+
+      const f = latlngs[currentSegment], t = latlngs[currentSegment+1];
+      const lat = f[0] + (t[0]-f[0])*interp, lng = f[1] + (t[1]-f[1])*interp;
+      vMarker.setLatLng([lat,lng]); map.panTo([lat,lng], {animate:true, duration:0.5});
+
+      completedLine.setLatLngs([f, [lat,lng]]);
+      
+      const p = Math.min((interp * 100), 100);
+      document.getElementById('progressFill').style.width = p + '%';
+      document.getElementById('statDist').textContent = ((p/100)*trip.dist).toFixed(1)+' km';
+      document.getElementById('statFare').textContent = '₹'+trip.fare;
+      
+      const eta = Math.max(1, Math.ceil(trip.eta * (1 - p/100)));
+      document.getElementById('statEta').textContent = eta+'m';
+      
+      requestAnimationFrame(animate);
+    }
+    setTimeout(() => { requestAnimationFrame(animate); }, 800);
+
+    function finishTrip() {
+      running = false;
+      const endLabel = srv === 'parcel' ? 'Delivered! 🎉' : (srv === 'rent' ? 'Rental Complete 🏁' : 'Arrived! 🎉');
+      document.getElementById('trackingLabel').textContent = endLabel;
+      document.getElementById('progressFill').style.width = '100%';
+      document.getElementById('statEta').textContent = '—';
+      
+      const destinationText = srv === 'parcel' ? `Package delivered to <strong>${trip.to}</strong>!` : (srv === 'rent' ? `Rental period finished.` : `You have reached <strong>${trip.to}</strong>!`);
+      document.getElementById('currentStepBanner').innerHTML = `🏁 ${destinationText}`;
+      
+      // Usually would go to rating.html, but let's go straight to thankyou.html for special ones if requested, though rating is nice.
+      // We will allow rating page for all, but adjust thankyou.html.
+      setTimeout(() => { window.location.href = 'rating.html'; }, 2000);
+    }
+    function endTrip() { if(confirm(srv === 'rent' ? 'End Rental early?' : 'End trip early?')) finishTrip(); }
+    function callDriver() { showToast('📞 Calling driver...'); }
+    
+    let stepsOpen = false;
+    function toggleSteps() { stepsOpen = !stepsOpen; document.getElementById('stepsContainer').classList.toggle('open', stepsOpen); }
+    let pC = false;
+    function togglePanel() { pC = !pC; document.getElementById('trackingPanel').style.transform = pC ? 'translateY(50%)' : 'translateY(0)'; }
+
+    function showToast(msg) {
+      const el = document.getElementById('toastEl');
+      el.textContent = msg; el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2500);
+    }
+  </script>
+</body>
+</html>

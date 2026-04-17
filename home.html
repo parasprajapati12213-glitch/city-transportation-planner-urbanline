@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>UrbanLine — Book a Ride in Gwalior</title>
+  <meta name="description" content="Book a ride, rental or parcel across Gwalior with UrbanLine."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800;900&family=Poppins:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    /* ── RESET ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Poppins', sans-serif; background: #fff; color: #000; -webkit-font-smoothing: antialiased; }
+    a { text-decoration: none; color: inherit; }
+    button { font-family: 'Poppins', sans-serif; cursor: pointer; border: none; background: none; }
+
+    /* ── TOP NAV ── */
+    .top-nav {
+      position: absolute; top: 0; left: 0; right: 0; z-index: 800;
+      height: 56px; background: #fff;
+      display: flex; align-items: center; padding: 0 24px;
+      box-shadow: 0 1px 0 rgba(0,0,0,0.08);
+    }
+    .nav-brand {
+      display: flex; align-items: center; gap: 8px;
+      font-family: 'Playfair Display', serif; font-size: 1.15rem; font-weight: 900;
+      color: #000; letter-spacing: -0.5px;
+    }
+    .nav-brand-icon {
+      width: 36px; height: 36px; background: #000; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 0.8rem; font-weight: 900; font-family: 'Poppins', sans-serif;
+      letter-spacing: -0.5px;
+    }
+    .nav-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+    .nav-avatar {
+      width: 34px; height: 34px; border-radius: 50%; background: #000;
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      font-size: 0.8rem; font-weight: 700; cursor: pointer;
+    }
+
+    /* ── MAP HERO ── */
+    .map-hero {
+      position: relative; width: 100%; height: 100vh;
+      min-height: 620px;
+    }
+    #mainMap {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+    }
+    /* Map gradient fade at bottom */
+    .map-fade {
+      position: absolute; bottom: 0; left: 0; right: 0; height: 220px;
+      background: linear-gradient(to bottom, transparent, rgba(255,255,255,0.95) 70%, #fff);
+      pointer-events: none; z-index: 400;
+    }
+
+    /* ── BOOKING CARD ── */
+    .booking-card {
+      position: absolute;
+      bottom: 60px;
+      left: 50%; transform: translateX(-50%);
+      width: 100%; max-width: 480px;
+      background: #fff;
+      border-radius: 18px;
+      padding: 22px 24px 20px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.14), 0 2px 8px rgba(0,0,0,0.06);
+      z-index: 500;
+    }
+
+    /* Location rows */
+    .loc-rows { margin-bottom: 14px; position: relative; }
+    .loc-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 11px 12px;
+      border-bottom: 1px solid #F0F0F0;
+      background: #FAFAFA; cursor: text;
+    }
+    .loc-row:first-child { border-radius: 10px 10px 0 0; }
+    .loc-row:last-child  { border-radius: 0 0 10px 10px; border-bottom: none; }
+    .loc-dot {
+      width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0;
+    }
+    .loc-dot--from { background: #000; }
+    .loc-dot--to   { background: transparent; border: 2px solid #888; }
+    .loc-input {
+      flex: 1; border: none; outline: none; background: transparent;
+      font-family: 'Poppins', sans-serif; font-size: 0.9rem; color: #000;
+      caret-color: #000;
+    }
+    .loc-input::placeholder { color: #AAAAAA; }
+    .swap-btn {
+      width: 30px; height: 30px; border-radius: 50%;
+      background: #F3F3F3; color: #000; border: none;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem; cursor: pointer; transition: background 0.15s; flex-shrink: 0;
+    }
+    .swap-btn:hover { background: #E5E5E5; }
+
+    /* Autocomplete */
+    .ac-wrap { position: relative; }
+    .ac-dropdown {
+      position: absolute; left: 0; right: 0; top: calc(100% + 4px);
+      background: #fff; border: 1px solid #E8E8E8; border-radius: 12px;
+      box-shadow: 0 8px 28px rgba(0,0,0,0.1); z-index: 600;
+      max-height: 220px; overflow-y: auto; display: none;
+    }
+    .ac-dropdown.open { display: block; }
+    .ac-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 14px; cursor: pointer; font-size: 0.85rem;
+      border-bottom: 1px solid #F5F5F5; transition: background 0.12s;
+    }
+    .ac-item:last-child { border-bottom: none; }
+    .ac-item:hover { background: #F5F5F5; }
+    .ac-item-icon { font-size: 1rem; flex-shrink: 0; }
+    .ac-item-name { font-weight: 500; color: #000; }
+    .ac-item-area { font-size: 0.73rem; color: #888; }
+
+    /* Date + Time row */
+    .datetime-row {
+      display: flex; gap: 10px; margin-bottom: 14px;
+    }
+    .dt-box {
+      flex: 1; background: #F7F7F7; border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .dt-label {
+      font-size: 0.66rem; font-weight: 700; color: #888;
+      text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 4px;
+      display: flex; align-items: center; gap: 4px;
+    }
+    .dt-input {
+      width: 100%; border: none; outline: none; background: transparent;
+      font-family: 'Poppins', sans-serif; font-size: 0.88rem; color: #000;
+      cursor: pointer;
+    }
+
+    /* ── SERVICE TABS ── */
+    .service-tabs {
+      display: flex; gap: 8px; margin-bottom: 20px;
+      overflow-x: auto; padding-bottom: 4px; scrollbar-width: none;
+    }
+    .service-tabs::-webkit-scrollbar { display: none; }
+    .srv-tab {
+      padding: 10px 16px; border-radius: 12px; background: #F3F3F3;
+      font-size: 0.85rem; font-weight: 600; color: #555;
+      display: flex; align-items: center; gap: 6px; cursor: pointer;
+      white-space: nowrap; transition: all 0.2s; border: none;
+    }
+    .srv-tab.active { background: #000; color: #fff; }
+    .srv-tab:hover:not(.active) { background: #E5E5E5; color: #000; }
+
+    /* ── DYNAMIC DROPDOWNS ── */
+    .custom-select {
+      width: 100%; border: none; outline: none; background: transparent;
+      font-family: 'Poppins', sans-serif; font-size: 0.9rem; color: #000;
+    }
+    .hidden { display: none !important; }
+
+    /* Transport modes */
+    .mode-label {
+      font-size: 0.68rem; font-weight: 700; color: #555;
+      text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 9px;
+    }
+    .mode-chips { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 16px; }
+    .mode-chip {
+      display: flex; align-items: center; gap: 5px;
+      padding: 7px 13px; border-radius: 40px;
+      border: 1.5px solid #E8E8E8; font-size: 0.8rem;
+      font-weight: 500; color: #444; cursor: pointer;
+      transition: all 0.14s; background: #fff;
+    }
+    .mode-chip:hover { border-color: #000; color: #000; }
+    .mode-chip.active {
+      background: #000; color: #fff; border-color: #000;
+    }
+    .mode-chip span { font-size: 0.9rem; }
+
+    /* CTA */
+    .btn-find {
+      width: 100%; padding: 14px;
+      background: #000; color: #fff; border: none; border-radius: 10px;
+      font-family: 'Poppins', sans-serif; font-size: 0.95rem; font-weight: 600;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: background 0.2s;
+    }
+    .btn-find:hover { background: #333; }
+
+    /* ── OFFERS SECTION ── */
+    .offers-section {
+      padding: 48px 24px 64px;
+      max-width: 1100px; margin: 0 auto;
+    }
+    .offers-eyebrow {
+      font-family: 'Space Mono', monospace; font-size: 0.68rem;
+      font-weight: 700; color: #C8960C; letter-spacing: 2px;
+      text-transform: uppercase; margin-bottom: 6px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .offers-title {
+      font-family: 'Playfair Display', serif; font-size: clamp(1.5rem, 2.8vw, 2rem);
+      font-weight: 800; color: #000; letter-spacing: -0.5px; margin-bottom: 24px;
+    }
+    .offers-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
+    }
+    .offer-card {
+      border-radius: 14px; padding: 22px 20px 18px;
+      position: relative; overflow: hidden; cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .offer-card:hover { transform: translateY(-3px); box-shadow: 0 12px 32px rgba(0,0,0,0.12); }
+    .offer-card--green  { background: linear-gradient(135deg,#1B5E20,#388E3C); color:#fff; }
+    .offer-card--blue   { background: linear-gradient(135deg,#1565C0,#1976D2); color:#fff; }
+    .offer-card--dark   { background: linear-gradient(135deg,#1a1a1a,#333);    color:#fff; }
+    .offer-card--amber  { background: linear-gradient(135deg,#E65100,#F57C00); color:#fff; }
+    .offer-card--teal   { background: linear-gradient(135deg,#006064,#00838F); color:#fff; }
+    .offer-card--purple { background: linear-gradient(135deg,#4A148C,#6A1B9A); color:#fff; }
+    .offer-tag  { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px; opacity: 0.8; }
+    .offer-title { font-family: 'Playfair Display', serif; font-size: 1rem; font-weight: 800; line-height: 1.3; }
+    .offer-desc { font-size: 0.78rem; opacity: 0.78; line-height: 1.5; }
+    .offer-code {
+      display: inline-flex; align-items: center; gap: 7px;
+      background: rgba(255,255,255,0.15); border: 1px dashed rgba(255,255,255,0.4);
+      border-radius: 6px; padding: 4px 10px; margin-top: 4px;
+      font-family: 'Space Mono', monospace; font-size: 0.72rem; font-weight: 700;
+      letter-spacing: 1.5px; width: fit-content;
+    }
+    .offer-deco {
+      position: absolute; right: -10px; bottom: -10px;
+      font-size: 4.5rem; opacity: 0.1; pointer-events: none;
+    }
+
+    /* ── TOAST ── */
+    .toast {
+      position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(10px);
+      background: #111; color: #fff; padding: 10px 22px; border-radius: 8px;
+      font-size: 0.84rem; font-weight: 500; opacity: 0; pointer-events: none;
+      transition: opacity 0.24s, transform 0.24s; z-index: 9999;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 600px) {
+      .booking-card { bottom: 20px; left: 12px; right: 12px; transform: none; max-width: none; }
+      .offers-grid { grid-template-columns: 1fr; }
+      .map-hero { height: 80vh; }
+    }
+    @media (max-width: 900px) {
+      .offers-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══ TOP NAV (absolute over map) ═══ -->
+<nav class="top-nav">
+  <div class="nav-brand" onclick="window.location.href='landing.html'" style="cursor:pointer;">
+    <div class="nav-brand-icon">UL</div>
+    UrbanLine
+  </div>
+  <div class="nav-right">
+    <div class="nav-avatar" id="navAvatar" title="Profile">P</div>
+  </div>
+</nav>
+
+<!-- ═══ MAP HERO ═══ -->
+<div class="map-hero">
+  <div id="mainMap"></div>
+  <div class="map-fade"></div>
+
+  <!-- FLOATING BOOKING CARD -->
+  <div class="booking-card">
+
+    <div class="service-tabs" id="serviceTabs">
+      <button class="srv-tab active" data-srv="ride" onclick="setService('ride')">🚗 Ride</button>
+      <button class="srv-tab" data-srv="parcel" onclick="setService('parcel')">📦 Parcel</button>
+      <button class="srv-tab" data-srv="rent" onclick="setService('rent')">🚘 Rent</button>
+      <button class="srv-tab" data-srv="intercity" onclick="setService('intercity')">🛣️ Intercity</button>
+    </div>
+
+    <!-- Location Inputs -->
+    <div class="ac-wrap">
+      <div class="loc-rows">
+        <div class="loc-row">
+          <div class="loc-dot loc-dot--from"></div>
+          <input class="loc-input" id="inputFrom" type="text"
+            placeholder="Current location or pick..." autocomplete="off"/>
+        </div>
+        <div class="loc-row" id="rowTo">
+          <div class="loc-dot loc-dot--to"></div>
+          <input class="loc-input" id="inputTo" type="text"
+            placeholder="Drop location..." autocomplete="off"/>
+          <button class="swap-btn" id="swapBtn" onclick="swapLocations()" title="Swap">⇅</button>
+        </div>
+
+        <div class="loc-row hidden" id="rowRent">
+          <div class="loc-dot loc-dot--to"></div>
+          <select class="custom-select" id="selectRent">
+            <option value="1_10">1 hr • 10 km</option>
+            <option value="2_20">2 hr • 20 km</option>
+            <option value="4_40">4 hr • 40 km</option>
+            <option value="8_80">8 hr • 80 km</option>
+          </select>
+        </div>
+
+        <div class="loc-row hidden" id="rowIntercity">
+          <div class="loc-dot loc-dot--to"></div>
+          <select class="custom-select" id="selectIntercity">
+            <option value="" disabled selected>Select destination city...</option>
+            <option value="Agra">Agra, UP</option>
+            <option value="Jhansi">Jhansi, UP</option>
+            <option value="Morena">Morena, MP</option>
+            <option value="Datia">Datia, MP</option>
+            <option value="Dholpur">Dholpur, RJ</option>
+            <option value="Shivpuri">Shivpuri, MP</option>
+          </select>
+        </div>
+      </div>
+      <!-- Dropdowns -->
+      <div class="ac-dropdown" id="acFrom"></div>
+      <div class="ac-dropdown" id="acTo"   style="top:calc(50% + 4px);"></div>
+    </div>
+
+    <!-- Date + Time -->
+    <div class="datetime-row">
+      <div class="dt-box">
+        <div class="dt-label">📅 Date</div>
+        <input class="dt-input" type="date" id="tripDate"/>
+      </div>
+      <div class="dt-box">
+        <div class="dt-label">🕐 Time</div>
+        <input class="dt-input" type="time" id="tripTime" value="09:00"/>
+      </div>
+    </div>
+
+    <!-- Transport Mode -->
+    <div id="transportGroup">
+      <div class="mode-label">Transport Mode</div>
+      <div class="mode-chips" id="modeChips">
+        <button class="mode-chip active" data-mode="all" onclick="selectMode(this)"><span>🔀</span> All</button>
+        <button class="mode-chip" data-mode="bus" onclick="selectMode(this)"><span>🚌</span> Bus</button>
+        <button class="mode-chip" data-mode="auto" onclick="selectMode(this)"><span>🛺</span> Auto</button>
+        <button class="mode-chip" data-mode="bike" onclick="selectMode(this)"><span>🏍️</span> Bike</button>
+        <button class="mode-chip" data-mode="cab" onclick="selectMode(this)"><span>🚗</span> Cab</button>
+        <button class="mode-chip" data-mode="premium" onclick="selectMode(this)"><span>🚙</span> Premium</button>
+        <button class="mode-chip" data-mode="suv" onclick="selectMode(this)"><span>🚐</span> SUV</button>
+      </div>
+    </div>
+
+    <!-- CTA -->
+    <button class="btn-find" id="mainCta" onclick="findRoutes()">
+      🔍 Find Routes &amp; Fares
+    </button>
+
+  </div>
+</div>
+
+<!-- ═══ EXCLUSIVE OFFERS ═══ -->
+<section class="offers-section">
+  <div class="offers-eyebrow">🔥 Exclusive Offers</div>
+  <h2 class="offers-title">Deals &amp; Promotions</h2>
+  <div class="offers-grid">
+
+    <div class="offer-card offer-card--green" onclick="copyCode('UL20FREE')">
+      <div class="offer-tag">🎉 Limited time</div>
+      <div class="offer-title">100% off your next ride — up to ₹20</div>
+      <div class="offer-desc">For new UrbanLine users on their first ride. No minimum fare.</div>
+      <div class="offer-code">UL20FREE ⎘</div>
+      <div class="offer-deco">🚗</div>
+    </div>
+
+    <div class="offer-card offer-card--blue" onclick="copyCode('ULPARCEL10')">
+      <div class="offer-tag">📦 Parcel deal</div>
+      <div class="offer-title">₹10 off your first parcel delivery</div>
+      <div class="offer-desc">Send documents, packages, or gifts same-day across Gwalior.</div>
+      <div class="offer-code">ULPARCEL10 ⎘</div>
+      <div class="offer-deco">📦</div>
+    </div>
+
+    <div class="offer-card offer-card--dark" onclick="copyCode('ULPRIME')">
+      <div class="offer-tag">⭐ Prime membership</div>
+      <div class="offer-title">Join Prime — 20% off every ride, forever</div>
+      <div class="offer-desc">Unlimited discounts, free parcels, and priority support.</div>
+      <div class="offer-code">ULPRIME ⎘</div>
+      <div class="offer-deco">⭐</div>
+    </div>
+
+    <div class="offer-card offer-card--amber" onclick="copyCode('ULRENTAL15')">
+      <div class="offer-tag">🚘 Rental offer</div>
+      <div class="offer-title">₹15 off your first rental booking</div>
+      <div class="offer-desc">Book hourly or full-day rental and explore Gwalior your way.</div>
+      <div class="offer-code">ULRENTAL15 ⎘</div>
+      <div class="offer-deco">🚘</div>
+    </div>
+
+    <div class="offer-card offer-card--teal" onclick="copyCode('ULFORT')">
+      <div class="offer-tag">🏰 Tourist special</div>
+      <div class="offer-title">Flat ₹25 off rides to Gwalior Fort</div>
+      <div class="offer-desc">Explore the majestic Gwalior Fort with special city tour pricing.</div>
+      <div class="offer-code">ULFORT ⎘</div>
+      <div class="offer-deco">🏰</div>
+    </div>
+
+    <div class="offer-card offer-card--purple" onclick="copyCode('ULAIRPORT')">
+      <div class="offer-tag">✈️ Airport ride</div>
+      <div class="offer-title">₹30 off airport transfers — any time</div>
+      <div class="offer-desc">Stress-free rides to/from Rajmata Vijayaraje Scindia Airport.</div>
+      <div class="offer-code">ULAIRPORT ⎘</div>
+      <div class="offer-deco">✈️</div>
+    </div>
+
+  </div>
+</section>
+
+<!-- Toast -->
+<div class="toast" id="toastEl"></div>
+
+<script src="js/app.js"></script>
+<script>
+/* ══════════════════════════════════════════
+   GWALIOR LOCATIONS
+══════════════════════════════════════════ */
+const LOCS = [
+  { name:"Gwalior Fort",          area:"Heritage",     icon:"🏰", lat: 26.2351, lng: 78.1706 },
+  { name:"Gwalior Railway Station",area:"Padav",       icon:"🚂", lat: 26.2189, lng: 78.1728 },
+  { name:"Padav Bus Stop",        area:"Padav",        icon:"🚌", lat: 26.2124, lng: 78.1772 },
+  { name:"Phool Bagh",            area:"Central",      icon:"⛲", lat: 26.2175, lng: 78.1841 },
+  { name:"City Centre",           area:"Central",      icon:"🏢", lat: 26.2086, lng: 78.1886 },
+  { name:"Lashkar",               area:"Lashkar",      icon:"📍", lat: 26.2005, lng: 78.1692 },
+  { name:"Maharaj Bada",          area:"Central",      icon:"🛍️", lat: 26.2132, lng: 78.1839 },
+  { name:"Morar",                 area:"Morar",        icon:"📍", lat: 26.2273, lng: 78.2208 },
+  { name:"Thatipur",              area:"East",         icon:"📍", lat: 26.2237, lng: 78.2012 },
+  { name:"Gole Ka Mandir",        area:"North-East",   icon:"🛕", lat: 26.2319, lng: 78.2118 },
+  { name:"University Road",       area:"North",        icon:"🎓", lat: 26.2260, lng: 78.1950 },
+  { name:"ITM University",        area:"North",        icon:"🎓", lat: 26.2356, lng: 78.1990 },
+  { name:"Roop Singh Stadium",    area:"Central",      icon:"🏟️", lat: 26.2041, lng: 78.1906 },
+  { name:"Hazira",                area:"Heritage",     icon:"📍", lat: 26.2285, lng: 78.1769 },
+  { name:"Gwalior Bus Stand",     area:"Central",      icon:"🚌", lat: 26.2150, lng: 78.1861 },
+  { name:"Tansen Tomb",           area:"Heritage",     icon:"🕌", lat: 26.2202, lng: 78.1739 },
+  { name:"Gandhi Road",           area:"Central",      icon:"🛣️", lat: 26.2095, lng: 78.1801 },
+  { name:"Kampu",                 area:"East",         icon:"📍", lat: 26.2020, lng: 78.2010 },
+  { name:"Murar Cantt",           area:"Morar",        icon:"🪖", lat: 26.2340, lng: 78.2175 },
+  { name:"Janak Ganj",            area:"Central",      icon:"📍", lat: 26.2066, lng: 78.1925 },
+  { name:"Jai Vilas Palace",      area:"Heritage",     icon:"🏛️", lat: 26.2131, lng: 78.1868 },
+  { name:"Dabra Road",            area:"South-East",   icon:"🛣️", lat: 26.2000, lng: 78.2100 },
+  { name:"Basoda Stand",          area:"Central",      icon:"🚌", lat: 26.2210, lng: 78.1815 },
+  { name:"Gwaltoli",              area:"Padav",        icon:"📍", lat: 26.2170, lng: 78.1764 },
+  { name:"Cancer Hospital",       area:"Hospital",     icon:"🏥", lat: 26.1950, lng: 78.1980 },
+  { name:"ABV-IIITM",             area:"North",        icon:"🎓", lat: 26.2500, lng: 78.1740 },
+  { name:"Scindia School",        area:"Heritage",     icon:"🎓", lat: 26.2320, lng: 78.1660 },
+  { name:"High Court",            area:"Central",      icon:"🏛️", lat: 26.2100, lng: 78.1820 },
+  { name:"DD Mall",               area:"Central",      icon:"🛒", lat: 26.2150, lng: 78.1800 },
+  { name:"Gwalior Airport",       area:"Maharajpura",  icon:"✈️", lat: 26.2934, lng: 78.2278 }
+];
+
+/* ══════════════════════════════════════════
+   MAP INIT
+══════════════════════════════════════════ */
+const map = L.map('mainMap', { zoomControl: false, scrollWheelZoom: false })
+              .setView([26.2183, 78.1828], 13);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap', maxZoom: 18
+}).addTo(map);
+
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+// Plot all locations as purple dots on map
+LOCS.forEach(loc => {
+  const dot = L.circleMarker([loc.lat, loc.lng], {
+    radius: 6, fillColor: '#000', color: '#fff',
+    weight: 2, opacity: 1, fillOpacity: 0.8
+  }).addTo(map).bindPopup(`<b>${loc.icon} ${loc.name}</b><br><small>${loc.area}</small>`);
+});
+
+let fromMarker = null, toMarker = null, routeLayer = null;
+
+function placeMarker(latlng, label, isFrom) {
+  const color = isFrom ? '#000' : '#444';
+  const letter= isFrom ? 'A' : 'B';
+  const icon  = L.divIcon({
+    html: `<div style="background:${color};color:#fff;width:28px;height:28px;border-radius:50%;
+      display:flex;align-items:center;justify-content:center;font-size:0.7rem;font-weight:700;
+      box-shadow:0 2px 8px rgba(0,0,0,0.25);border:2px solid #fff;">${letter}</div>`,
+    iconSize:[28,28], iconAnchor:[14,14], className:''
+  });
+  if (isFrom) { if(fromMarker) map.removeLayer(fromMarker); fromMarker = L.marker(latlng,{icon}).addTo(map).bindPopup(label); }
+  else         { if(toMarker)   map.removeLayer(toMarker);   toMarker   = L.marker(latlng,{icon}).addTo(map).bindPopup(label); }
+  if (fromMarker && toMarker) {
+    if (routeLayer) map.removeLayer(routeLayer);
+    routeLayer = L.polyline([fromMarker.getLatLng(), toMarker.getLatLng()],
+      { color:'#000', weight:3, dashArray:'6 6', opacity:0.75 }).addTo(map);
+    map.fitBounds(routeLayer.getBounds(), { padding:[80,80] });
+  } else {
+    map.setView(latlng, 15);
+  }
+}
+
+/* ══════════════════════════════════════════
+   AUTOCOMPLETE
+══════════════════════════════════════════ */
+function filterLocs(q) {
+  if (!q.trim()) return [];
+  const lq = q.toLowerCase();
+  return LOCS.filter(l =>
+    l.name.toLowerCase().startsWith(lq) ||
+    l.area.toLowerCase().startsWith(lq) ||
+    l.name.toLowerCase().includes(lq)
+  ).slice(0, 10);
+}
+
+function renderDropdown(boxId, results, inputId, isFrom) {
+  const box = document.getElementById(boxId);
+  if (!results.length) { box.classList.remove('open'); return; }
+  box.innerHTML = results.map(l => `
+    <div class="ac-item" onclick="pickLoc('${inputId}','${boxId}','${l.name}',${l.lat},${l.lng},${isFrom})">
+      <span class="ac-item-icon">${l.icon}</span>
+      <div>
+        <div class="ac-item-name">${l.name}</div>
+        <div class="ac-item-area">${l.area}</div>
+      </div>
+    </div>`).join('');
+  box.classList.add('open');
+}
+
+function pickLoc(inputId, boxId, name, lat, lng, isFrom) {
+  document.getElementById(inputId).value = name;
+  document.getElementById(boxId).classList.remove('open');
+  placeMarker([lat, lng], name, isFrom);
+}
+
+function bindAC(inputId, boxId, isFrom) {
+  const inp = document.getElementById(inputId);
+  inp.addEventListener('input', () => renderDropdown(boxId, filterLocs(inp.value), inputId, isFrom));
+  inp.addEventListener('focus', () => { if(inp.value) renderDropdown(boxId, filterLocs(inp.value), inputId, isFrom); });
+}
+
+bindAC('inputFrom','acFrom', true);
+bindAC('inputTo',  'acTo',  false);
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.ac-wrap')) {
+    document.querySelectorAll('.ac-dropdown').forEach(d => d.classList.remove('open'));
+  }
+});
+
+/* ══════════════════════════════════════════
+   SWAP LOCATIONS
+══════════════════════════════════════════ */
+function swapLocations() {
+  const fi = document.getElementById('inputFrom');
+  const ti = document.getElementById('inputTo');
+  [fi.value, ti.value] = [ti.value, fi.value];
+  if (fromMarker && toMarker) {
+    const fl = fromMarker.getLatLng(), tl = toMarker.getLatLng();
+    placeMarker(tl, fi.value, true);
+    placeMarker(fl, ti.value, false);
+  }
+}
+
+/* ══════════════════════════════════════════
+   TRANSPORT MODE
+══════════════════════════════════════════ */
+function selectMode(el) {
+  document.querySelectorAll('.mode-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+}
+
+/* ══════════════════════════════════════════
+   SERVICE TABS (RIDE, PARCEL, RENT, INTERCITY)
+══════════════════════════════════════════ */
+let currentService = 'ride';
+function setService(srv) {
+  currentService = srv;
+  document.querySelectorAll('.srv-tab').forEach(t => t.classList.remove('active'));
+  document.querySelector(`.srv-tab[data-srv="${srv}"]`).classList.add('active');
+
+  const inFrom = document.getElementById('inputFrom');
+  const rTo = document.getElementById('rowTo');
+  const rRent = document.getElementById('rowRent');
+  const rInter = document.getElementById('rowIntercity');
+  const tg = document.getElementById('transportGroup');
+  const cta = document.getElementById('mainCta');
+
+  // Reset display
+  rTo.classList.add('hidden'); rRent.classList.add('hidden'); rInter.classList.add('hidden');
+  tg.classList.remove('hidden');
+
+  if (srv === 'ride') {
+    inFrom.placeholder = "Current location or pick...";
+    rTo.classList.remove('hidden');
+    cta.innerHTML = "🔍 Find Routes &amp; Fares";
+    document.querySelectorAll('.mode-chip').forEach(c => c.style.display = 'flex');
+  } else if (srv === 'parcel') {
+    inFrom.placeholder = "Sender's location...";
+    document.getElementById('inputTo').placeholder = "Receiver's location...";
+    rTo.classList.remove('hidden');
+    cta.innerHTML = "📦 Request Package Connect";
+    tg.classList.add('hidden'); // Parcel has fixed mode
+  } else if (srv === 'rent') {
+    inFrom.placeholder = "Pickup location...";
+    rRent.classList.remove('hidden');
+    cta.innerHTML = "🚘 Find Rentals";
+    // Show only Bike and Cab
+    document.querySelectorAll('.mode-chip').forEach(c => {
+      if (['all', 'bike', 'cab'].includes(c.dataset.mode)) c.style.display = 'flex';
+      else c.style.display = 'none';
+    });
+    document.querySelector('.mode-chip[data-mode="all"]').click();
+  } else if (srv === 'intercity') {
+    inFrom.placeholder = "Pickup in Gwalior...";
+    rInter.classList.remove('hidden');
+    cta.innerHTML = "🛣️ Find Intercity Cabs";
+    // Show only Cab, Premium, SUV
+    document.querySelectorAll('.mode-chip').forEach(c => {
+      if (['all', 'cab', 'premium', 'suv'].includes(c.dataset.mode)) c.style.display = 'flex';
+      else c.style.display = 'none';
+    });
+    document.querySelector('.mode-chip[data-mode="all"]').click();
+  }
+}
+
+/* ══════════════════════════════════════════
+   FIND ROUTES
+══════════════════════════════════════════ */
+function findRoutes() {
+  const from = document.getElementById('inputFrom').value.trim();
+  if (!from) { showToast('Please enter a pickup location'); return; }
+
+  let to = '';
+  if (currentService === 'ride' || currentService === 'parcel') {
+    to = document.getElementById('inputTo').value.trim();
+    if (!to) { showToast('Please enter a drop location'); return; }
+  } else if (currentService === 'rent') {
+    to = document.getElementById('selectRent').value; // e.g. "2_20"
+  } else if (currentService === 'intercity') {
+    to = document.getElementById('selectIntercity').value;
+    if (!to) { showToast('Please select a destination city'); return; }
+  }
+
+  const mode = document.querySelector('.mode-chip.active')?.dataset.mode || 'all';
+  const date = document.getElementById('tripDate').value;
+  const time = document.getElementById('tripTime').value;
+
+  const modeMap = {
+    all: 'All', bus: 'Bus', auto: 'Auto',
+    bike: 'Bike', cab: 'Cab', premium: 'Premium Cab', suv: 'SUV'
+  };
+
+  App.booking = {
+    serviceType: currentService,
+    from, to,
+    date: date || new Date().toISOString().split('T')[0],
+    time: time || '09:00',
+    mode: modeMap[mode] || 'All'
+  };
+
+  window.location.href = 'routes.html';
+}
+
+/* ══════════════════════════════════════════
+   OFFERS — COPY CODE
+══════════════════════════════════════════ */
+function copyCode(code) {
+  navigator.clipboard.writeText(code).catch(()=>{});
+  showToast(`✅ Code "${code}" copied!`);
+}
+
+/* ══════════════════════════════════════════
+   TOAST
+══════════════════════════════════════════ */
+function showToast(msg) {
+  const el = document.getElementById('toastEl');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+/* ══════════════════════════════════════════
+   INIT
+══════════════════════════════════════════ */
+// Set today's date
+const td = new Date();
+document.getElementById('tripDate').value = td.toISOString().split('T')[0];
+
+// Show user initial
+const uname = localStorage.getItem('ul_username') || 'P';
+document.getElementById('navAvatar').textContent = uname.charAt(0).toUpperCase();
+
+// Pre-fill if coming from landing page widget
+const hFrom = sessionStorage.getItem('ul_hero_from') || '';
+const hTo   = sessionStorage.getItem('ul_hero_to')   || '';
+if (hFrom) document.getElementById('inputFrom').value = hFrom;
+if (hTo)   document.getElementById('inputTo').value   = hTo;
+</script>
+</body>
+</html>

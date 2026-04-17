@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>UrbanLine — Login</title>
+  <meta name="description" content="Login to UrbanLine — Gwalior's smartest city transport planner."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;0,800;0,900;1,400;1,700&family=Poppins:wght@300;400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+  <style>
+    /* ════════════════════════════════════════
+       RESET & BASE
+    ════════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      display: flex; align-items: center; justify-content: center;
+      min-height: 100vh; background: #FFFFFF; font-family: 'Poppins', sans-serif;
+      overflow: hidden; color: #000;
+    }
+
+    /* ════════════════════════════════════════
+       LOGIN CARD
+    ════════════════════════════════════════ */
+    .login-wrapper { position: relative; z-index: 10; width: 100%; max-width: 440px; padding: 16px; }
+    .login-card {
+      padding: 44px 40px; border-radius: 16px; background: #fff;
+      border: 1px solid #E5E5E5; box-shadow: 0 12px 48px rgba(0,0,0,0.06);
+    }
+
+    /* ════════════════════════════════════════
+       LOGO & HEADER
+    ════════════════════════════════════════ */
+    .login-logo { text-align: center; margin-bottom: 32px; }
+    .logo-brand {
+      font-family: 'Playfair Display', Georgia, serif; font-size: 2rem; font-weight: 900;
+      color: #000; letter-spacing: -0.5px; display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .logo-brand-dot { width: 12px; height: 12px; background: #000; border-radius: 50%; }
+    .logo-tagline { color: #545454; font-size: 0.85rem; margin-top: 8px; }
+
+    /* Back arrow */
+    .back-home {
+      display: flex; align-items: center; gap: 6px; font-size: 0.85rem; color: #888;
+      margin-bottom: 24px; cursor: pointer; transition: color 0.2s; font-weight: 500;
+    }
+    .back-home:hover { color: #000; }
+
+    /* Steps */
+    .step { animation: fadeIn 0.4s ease both; }
+    .step.hidden { display: none; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ════════════════════════════════════════
+       INPUTS
+    ════════════════════════════════════════ */
+    .form-group { margin-bottom: 20px; }
+    .form-label { display: block; font-size: 0.85rem; font-weight: 600; color: #000; margin-bottom: 8px; }
+    
+    .input-wrapper {
+      position: relative;
+      display: flex; align-items: center;
+      background: #F3F3F3; border-radius: 8px;
+      border: 1px solid transparent; transition: border-color 0.2s, background 0.2s;
+    }
+    .input-wrapper:focus-within { border-color: #000; background: #fff; }
+    
+    .input-icon {
+      margin-left: 14px; color: #555; display: flex; align-items: center; font-size: 1.1rem;
+    }
+    .phone-prefix {
+      margin-left: 14px; padding-right: 10px; border-right: 1px solid #CCC;
+      font-weight: 600; color: #000; font-family: 'Space Mono', monospace; font-size: 0.95rem;
+    }
+    .form-input {
+      width: 100%; border: none; background: transparent; padding: 14px;
+      font-family: 'Poppins', sans-serif; font-size: 0.95rem; outline: none; color: #000;
+      caret-color: #000;
+    }
+    #phoneInput { font-family: 'Space Mono', monospace; font-size: 1.05rem; letter-spacing: 1px; }
+
+    /* ════════════════════════════════════════
+       BUTTONS
+    ════════════════════════════════════════ */
+    .btn {
+      width: 100%; padding: 14px; border: none; border-radius: 8px;
+      font-family: 'Poppins', sans-serif; font-size: 0.95rem; font-weight: 600;
+      cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn--primary { background: #000; color: #fff; }
+    .btn--primary:hover { background: #333; }
+    .btn--ghost { background: transparent; color: #000; border: 1px solid #E5E5E5; }
+    .btn--ghost:hover { background: #F3F3F3; border-color: #CCC; }
+
+    /* ════════════════════════════════════════
+       OTP
+    ════════════════════════════════════════ */
+    .otp-header { margin-bottom: 24px; text-align: center; }
+    .otp-header h3 { font-family: 'Playfair Display', serif; font-size: 1.5rem; color: #000; margin-bottom: 4px; }
+    .otp-header p { font-size: 0.85rem; color: #555; }
+    .otp-header b { color: #000; font-family: 'Space Mono', monospace; font-size: 0.9rem; }
+
+    .otp-boxes { display: flex; gap: 10px; justify-content: center; margin: 8px 0 20px; }
+    .otp-box {
+      width: 48px; height: 56px; border-radius: 8px;
+      background: #F3F3F3; border: 1.5px solid transparent;
+      color: #000; font-size: 1.6rem; font-weight: 700; text-align: center;
+      outline: none; transition: all 0.2s; font-family: 'Space Mono', monospace;
+    }
+    .otp-box:focus { border-color: #000; background: #fff; }
+    .otp-box.filled { border-color: #000; background: #fff; }
+
+    .otp-timer { font-size: 0.82rem; color: #888; text-align: center; margin-bottom: 20px; }
+    .otp-resend { color: #000; cursor: pointer; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+
+    .toast {
+      position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%) translateY(10px);
+      background: #000; color: #fff; padding: 12px 24px; border-radius: 8px;
+      font-size: 0.85rem; font-weight: 500; opacity: 0; pointer-events: none;
+      transition: opacity 0.3s, transform 0.3s; z-index: 9999;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .loading-spinner {
+      display: none; width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff;
+      border-radius: 50%; animation: spin 0.8s linear infinite;
+    }
+    .btn.loading .loading-spinner { display: inline-block; }
+    .btn.loading .btn-text { display: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 480px) {
+      .login-card { padding: 32px 24px; }
+      .otp-box { width: 44px; height: 52px; font-size: 1.3rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Login Card -->
+  <div class="login-wrapper">
+    <div class="login-card">
+      <!-- Logo -->
+      <div class="login-logo">
+        <div class="logo-brand">
+          <div class="logo-brand-dot"></div>
+          UrbanLine
+        </div>
+        <p class="logo-tagline">Enter your details to proceed.</p>
+      </div>
+
+      <!-- Step 1: Name + Phone Number -->
+      <div id="step1" class="step">
+        <div class="back-home" onclick="window.location.href='landing.html'">← Back to home</div>
+        
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <div class="input-wrapper">
+            <span class="input-icon">👤</span>
+            <input id="nameInput" class="form-input" type="text" placeholder="Enter your full name" autocomplete="name" />
+          </div>
+        </div>
+        
+        <div class="form-group">
+          <label class="form-label">Mobile Number</label>
+          <div class="input-wrapper">
+            <span class="phone-prefix">+91</span>
+            <input id="phoneInput" class="form-input" type="tel" maxlength="10" placeholder="00000 00000" inputmode="numeric" autocomplete="tel" />
+          </div>
+        </div>
+        
+        <button id="sendOtpBtn" class="btn btn--primary" onclick="sendOTP()">
+          <span class="btn-text">Get OTP →</span>
+          <div class="loading-spinner"></div>
+        </button>
+        
+        <p style="text-align:center; font-size:0.75rem; margin-top:20px; color:#888;">
+          By continuing, you agree to our <a href="#" style="color:#000;text-decoration:underline;">Terms</a>.
+        </p>
+      </div>
+
+      <!-- Step 2: OTP Verification -->
+      <div id="step2" class="step hidden">
+        <div class="otp-header">
+          <h3>Verify OTP</h3>
+          <p>We've sent a code to <br><b id="otpSubtitleDisplay">+91 xxxxxxxxxx</b></p>
+        </div>
+
+        <div class="otp-boxes">
+          <input class="otp-box" id="otp0" type="text" maxlength="1" inputmode="numeric" />
+          <input class="otp-box" id="otp1" type="text" maxlength="1" inputmode="numeric" />
+          <input class="otp-box" id="otp2" type="text" maxlength="1" inputmode="numeric" />
+          <input class="otp-box" id="otp3" type="text" maxlength="1" inputmode="numeric" />
+          <input class="otp-box" id="otp4" type="text" maxlength="1" inputmode="numeric" />
+          <input class="otp-box" id="otp5" type="text" maxlength="1" inputmode="numeric" />
+        </div>
+
+        <div class="otp-timer" id="otpTimer">Resend OTP in <span id="timerCount">30</span>s</div>
+
+        <button id="verifyBtn" class="btn btn--primary" onclick="verifyOTP()">
+          <span class="btn-text">Verify & Continue</span>
+          <div class="loading-spinner"></div>
+        </button>
+        <button class="btn btn--ghost" style="margin-top:12px;" onclick="goBackToPhone()">
+          Change Number
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastEl" class="toast"></div>
+
+  <script src="js/app.js"></script>
+  <script>
+    // ==========================================
+    // FAST2SMS API CONFIGURATION
+    // ==========================================
+    // REPLACEME: Insert your Fast2SMS API key below
+    const FAST2SMS_API_KEY = "YOUR_FAST2SMS_API_KEY_HERE";
+    // ==========================================
+
+    let generatedOTP = '';
+    let timerInterval;
+
+    function showToast(msg) {
+      const el = document.getElementById('toastEl');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 3000);
+    }
+
+    // ── Send OTP via Fast2SMS ──────────────────────────────────
+    async function sendOTP() {
+      const phoneInput = document.getElementById('phoneInput');
+      const nameInput = document.getElementById('nameInput');
+      const phone = phoneInput.value.trim();
+      const name = nameInput.value.trim() || 'Rider';
+
+      if (!/^\d{10}$/.test(phone)) {
+        showToast('Please enter a valid 10-digit number');
+        return;
+      }
+
+      if (FAST2SMS_API_KEY === "YOUR_FAST2SMS_API_KEY_HERE") {
+        alert("Developer Note: You need to add your Fast2SMS API key in the source code of login.html. For now, we will bypass the actual SMS for testing purposes. The generated OTP will be shown in a Javascript alert.");
+        // Simulated flow
+        generatedOTP = String(Math.floor(100000 + Math.random() * 900000));
+        alert("SIMULATED OTP: " + generatedOTP);
+        
+        transitionToStep2(phone);
+        return;
+      }
+
+      const btn = document.getElementById('sendOtpBtn');
+      btn.classList.add('loading');
+      btn.disabled = true;
+
+      generatedOTP = String(Math.floor(100000 + Math.random() * 900000));
+      const message = `Dear ${name}, your UrbanLine login OTP is ${generatedOTP}. Never share this code with anyone.`;
+
+      try {
+        const response = await fetch(`https://www.fast2sms.com/dev/bulkV2?authorization=${FAST2SMS_API_KEY}&route=dlt&sender_id=URBANN&message=${encodeURIComponent(message)}&variables_values=&flash=0&numbers=${phone}`, {
+          method: 'GET',
+          headers: {
+            "cache-control": "no-cache"
+          }
+        });
+        
+        const data = await response.json();
+        
+        if (data.return) {
+          showToast('OTP sent successfully!');
+          transitionToStep2(phone);
+        } else {
+          showToast('Failed to send OTP via SMS. Try again.');
+          console.error("Fast2SMS Error:", data);
+        }
+      } catch (error) {
+        showToast('Network error while sending OTP.');
+        console.error("Fast2SMS Request Error:", error);
+      } finally {
+        btn.classList.remove('loading');
+        btn.disabled = false;
+      }
+    }
+
+    function transitionToStep2(phone) {
+      document.getElementById('step1').classList.add('hidden');
+      const step2 = document.getElementById('step2');
+      step2.classList.remove('hidden');
+      
+      document.getElementById('otpSubtitleDisplay').textContent = `+91 ${phone}`;
+      document.getElementById('otp0').focus();
+      startTimer();
+    }
+
+    // ── Verify OTP ───────────────────────────────────────────
+    function getOTPValue() {
+      let code = '';
+      for (let i = 0; i < 6; i++) code += document.getElementById(`otp${i}`).value;
+      return code;
+    }
+
+    function autoVerify() {
+      const code = getOTPValue();
+      if (code.length === 6) setTimeout(verifyOTP, 300);
+    }
+
+    function verifyOTP() {
+      const entered = getOTPValue();
+      if (entered.length < 6) { showToast('Please enter all 6 digits'); return; }
+
+      const btn = document.getElementById('verifyBtn');
+      btn.classList.add('loading');
+      btn.disabled = true;
+
+      // Simulate slight network delay for better UX
+      setTimeout(() => {
+        btn.classList.remove('loading');
+        btn.disabled = false;
+
+        if (entered === generatedOTP) {
+          clearInterval(timerInterval);
+          const phone = document.getElementById('phoneInput').value.trim();
+          const name  = document.getElementById('nameInput').value.trim() || 'Rider';
+          
+          App.user = { phone, name };
+          localStorage.setItem('ul_returning', '1');
+          localStorage.setItem('ul_username', name);
+          
+          showToast('Successful! Redirecting...');
+          setTimeout(() => { window.location.href = 'home.html'; }, 800);
+        } else {
+          showToast('Incorrect OTP. Try again.');
+          for (let i = 0; i < 6; i++) {
+            const box = document.getElementById(`otp${i}`);
+            box.value = ''; box.classList.remove('filled');
+            box.style.borderColor = '#FF3B30';
+            setTimeout(() => box.style.borderColor = '', 1500);
+          }
+          document.getElementById('otp0').focus();
+        }
+      }, 500);
+    }
+
+    // ── OTP Inputs Logic ─────────────────────────────────────
+    document.addEventListener('DOMContentLoaded', () => {
+      // Redirect if already logged in
+      if (App.user) {
+        window.location.href = 'home.html';
+        return;
+      }
+
+      for (let i = 0; i < 6; i++) {
+        const box = document.getElementById(`otp${i}`);
+        box.addEventListener('input', (e) => {
+          const val = e.target.value.replace(/\D/, '');
+          box.value = val;
+          if (val) {
+            box.classList.add('filled');
+            if (i < 5) document.getElementById(`otp${i+1}`).focus();
+          } else {
+            box.classList.remove('filled');
+          }
+          autoVerify();
+        });
+        box.addEventListener('keydown', (e) => {
+          if (e.key === 'Backspace' && !box.value && i > 0) {
+            document.getElementById(`otp${i-1}`).focus();
+          }
+        });
+      }
+
+      // Phone input format
+      const phoneInput = document.getElementById('phoneInput');
+      phoneInput.addEventListener('input', (e) => {
+        e.target.value = e.target.value.replace(/\D/g, '').slice(0, 10);
+      });
+      phoneInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') sendOTP();
+      });
+      
+      const nameInput = document.getElementById('nameInput');
+      nameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') phoneInput.focus();
+      });
+    });
+
+    // ── Timer Logic ──────────────────────────────────────────
+    function startTimer() {
+      let count = 30;
+      document.getElementById('timerCount').textContent = count;
+      document.getElementById('otpTimer').innerHTML = `Resend OTP in <span id="timerCount">${count}</span>s`;
+      clearInterval(timerInterval);
+      
+      timerInterval = setInterval(() => {
+        count--;
+        const tc = document.getElementById('timerCount');
+        if (tc) tc.textContent = count;
+        
+        if (count <= 0) {
+          clearInterval(timerInterval);
+          document.getElementById('otpTimer').innerHTML =
+            '<span class="otp-resend" onclick="sendOTP()">Resend OTP</span>';
+        }
+      }, 1000);
+    }
+
+    function goBackToPhone() {
+      clearInterval(timerInterval);
+      document.getElementById('step2').classList.add('hidden');
+      document.getElementById('step1').classList.remove('hidden');
+      for (let i = 0; i < 6; i++) {
+        const box = document.getElementById(`otp${i}`);
+        box.value = ''; box.classList.remove('filled');
+      }
+    }
+  </script>
+</body>
+</html>

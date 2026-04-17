@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>UrbanLine — Trip Complete!</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800;900&family=Poppins:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #F7F7F7; color: #000; font-family: 'Poppins', sans-serif;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-height: 100vh; overflow: hidden; padding: 20px; -webkit-font-smoothing: antialiased;
+    }
+    button, a { font-family: 'Poppins', sans-serif; cursor: pointer; text-decoration: none; }
+
+    #confettiCanvas { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+
+    .thankyou-card {
+      position: relative; z-index: 10; width: 100%; max-width: 480px;
+      background: #fff; border: 1px solid #E8E8E8; border-radius: 20px;
+      padding: 40px 32px; text-align: center;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.05);
+      animation: fadeInUp 0.7s ease both;
+    }
+    @keyframes fadeInUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+
+    .check-circle {
+      width: 90px; height: 90px; border-radius: 50%; margin: 0 auto 24px;
+      background: #16A34A; display: flex; align-items: center; justify-content: center;
+      font-size: 3rem; color: #fff; box-shadow: 0 8px 24px rgba(22,163,74,0.3);
+      animation: bounceIn 0.6s cubic-bezier(0.68,-0.55,0.27,1.55) both;
+    }
+    @keyframes bounceIn {
+      0% { transform:scale(0); opacity:0; }
+      60%{ transform:scale(1.2); }
+      100%{ transform:scale(1); opacity:1; }
+    }
+
+    .thankyou-title { font-family: 'Playfair Display', serif; font-size: 2rem; font-weight: 900; margin-bottom: 8px; color: #000; }
+    .thankyou-subtitle { color: #666; margin-bottom: 28px; font-size: 0.95rem; }
+
+    .trip-summary-box {
+      background: #FAFAFA; border: 1px solid #E8E8E8;
+      border-radius: 12px; padding: 20px; margin-bottom: 24px; text-align: left;
+    }
+    .summary-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #F0F0F0; font-size: 0.9rem; }
+    .summary-row:last-child { border-bottom: none; }
+    .summary-row .lbl { color: #888; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
+    .summary-row .val { font-weight: 600; color: #000; }
+    .fare-highlight { color: #000; font-size: 1.25rem; font-weight: 800; font-family: 'Space Mono', monospace; }
+
+    .btn-action {
+      display: block; width: 100%; padding: 14px; border-radius: 10px;
+      font-size: 0.95rem; font-weight: 600; transition: all 0.2s; margin-bottom: 12px;
+    }
+    .btn-action--primary { background: #000; color: #fff; border: none; }
+    .btn-action--primary:hover { background: #333; }
+    .btn-action--outline { background: #fff; color: #000; border: 1.5px solid #E0E0E0; }
+    .btn-action--outline:hover { background: #F3F3F3; border-color: #000; }
+
+    .support-text {
+      margin-top: 20px; font-size: 0.8rem; color: #888;
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="confettiCanvas"></canvas>
+
+  <div class="thankyou-card">
+    <div class="check-circle">✓</div>
+    <h1 class="thankyou-title" id="thankyouTitle">Trip Complete!</h1>
+    <p class="thankyou-subtitle" id="thankyouSub">Thank you for riding with <strong>UrbanLine</strong> 🙏</p>
+
+    <!-- Trip Summary -->
+    <div class="trip-summary-box">
+      <div class="summary-row">
+        <span class="lbl">📍 From</span>
+        <span class="val" id="sumFrom">—</span>
+      </div>
+      <div class="summary-row">
+        <span class="lbl">🏁 To</span>
+        <span class="val" id="sumTo">—</span>
+      </div>
+      <div class="summary-row">
+        <span class="lbl">🚗 Mode</span>
+        <span class="val" id="sumMode">—</span>
+      </div>
+      <div class="summary-row">
+        <span class="lbl">📏 Distance</span>
+        <span class="val" id="sumDist">—</span>
+      </div>
+      <div class="summary-row">
+        <span class="lbl">⏱️ Duration</span>
+        <span class="val" id="sumTime">—</span>
+      </div>
+      <div class="summary-row">
+        <span class="lbl">💰 Fare</span>
+        <span class="val fare-highlight" id="sumFare">—</span>
+      </div>
+    </div>
+
+    <a href="rating.html" class="btn-action btn-action--primary">⭐ Rate Your Ride</a>
+    <a href="home.html" class="btn-action btn-action--outline">🏠 Book Another Ride</a>
+
+    <p class="support-text">
+      Invoice sent to your registered number.<br>
+      Need help? Contact <strong>support@urbanline.in</strong>
+    </p>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script src="js/fare.js"></script>
+  <script>
+    if (!App.user && localStorage.getItem('ul_username')) {
+      App.user = { name: localStorage.getItem('ul_username'), phone: '' };
+    }
+    const trip = App.trip;
+
+    if (trip) {
+      document.getElementById('sumFrom').textContent = trip.from || '—';
+      document.getElementById('sumTo').textContent   = trip.to   || '—';
+      document.getElementById('sumMode').textContent = `${FARE_CONFIG[trip.mode]?.icon || ''} ${trip.mode || '—'}`;
+      document.getElementById('sumDist').textContent = `${trip.dist || 0} km`;
+      document.getElementById('sumTime').textContent = formatTime(trip.eta || 0);
+      document.getElementById('sumFare').textContent = '₹' + (trip.fare || 0);
+    }
+    
+    // Custom Titles depending on service
+    const srv = App.booking?.serviceType || 'ride';
+    const titleEl = document.getElementById('thankyouTitle');
+    const subEl = document.getElementById('thankyouSub');
+
+    if (srv === 'parcel') {
+      titleEl.textContent = 'Parcel Received!';
+      subEl.innerHTML = 'Thank you for using <strong>UrbanLine Connect</strong> 🙏';
+    } else if (srv === 'rent') {
+      titleEl.textContent = 'Rental Completed!';
+      subEl.innerHTML = 'Thank you for renting with <strong>UrbanLine</strong> 🙏';
+    } else {
+      titleEl.textContent = 'Ride Completed!';
+    }
+
+    function formatTime(m) {
+      if (m < 60) return m + ' min';
+      return Math.floor(m/60)+'h '+(m%60)+'m';
+    }
+
+    // Confetti
+    const canvas = document.getElementById('confettiCanvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const COLORS = ['#000000', '#C8960C', '#E0E0E0', '#16A34A', '#F7F7F7'];
+    const pieces = Array.from({length: 120}).map(() => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * -canvas.height,
+      w: Math.random() * 10 + 5,
+      h: Math.random() * 5 + 3,
+      color: COLORS[Math.floor(Math.random() * COLORS.length)],
+      speed: Math.random() * 3 + 1.5,
+      angle: Math.random() * 360,
+      spin: (Math.random() - 0.5) * 4,
+      drift: (Math.random() - 0.5) * 1.5
+    }));
+
+    let frame = 0;
+    function animateConfetti() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      pieces.forEach(p => {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.angle * Math.PI / 180);
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = 0.85;
+        ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+        ctx.restore();
+        p.y += p.speed;
+        p.x += p.drift;
+        p.angle += p.spin;
+        if (p.y > canvas.height + 20) { p.y = -20; p.x = Math.random() * canvas.width; }
+      });
+      frame++;
+      if (frame < 300) requestAnimationFrame(animateConfetti);
+    }
+    requestAnimationFrame(animateConfetti);
+
+    window.addEventListener('resize', () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    });
+  </script>
+</body>
+</html>

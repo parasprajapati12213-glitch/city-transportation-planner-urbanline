@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>UrbanLine — Ride Confirmed</title>
+  <meta name="description" content="Your UrbanLine ride is confirmed. View driver details, route and fare."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800;900&family=Poppins:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Poppins', sans-serif; background: #F7F7F7;
+      color: #000; -webkit-font-smoothing: antialiased;
+    }
+    a { text-decoration: none; color: inherit; }
+    button { font-family: 'Poppins', sans-serif; cursor: pointer; border: none; background: none; }
+
+    /* ── TOP NAV ── */
+    .top-nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 800;
+      height: 56px; background: #fff; border-bottom: 1px solid #E8E8E8;
+      display: flex; align-items: center; padding: 0 20px; gap: 12px;
+    }
+    .nav-brand {
+      display: flex; align-items: center; gap: 8px;
+      font-family: 'Playfair Display', serif; font-size: 1.1rem; font-weight: 900;
+      color: #000; cursor: pointer;
+    }
+    .nav-brand-icon {
+      width: 34px; height: 34px; background: #000; border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 0.75rem; font-weight: 900;
+    }
+    .live-pill {
+      display: flex; align-items: center; gap: 6px;
+      background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 40px;
+      padding: 4px 12px; font-size: 0.75rem; font-weight: 600; color: #16A34A;
+    }
+    .live-dot {
+      width: 7px; height: 7px; background: #16A34A; border-radius: 50%;
+      animation: pulse 1.4s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%,100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: 0.5; transform: scale(1.4); }
+    }
+    .nav-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+    .nav-home-btn {
+      padding: 7px 14px; border: 1px solid #E0E0E0; border-radius: 8px;
+      font-size: 0.82rem; font-weight: 500; color: #555;
+      transition: all 0.15s; cursor: pointer;
+    }
+    .nav-home-btn:hover { background: #F3F3F3; color: #000; }
+
+    /* ── PAGE ── */
+    .page { padding-top: 72px; max-width: 700px; margin: 0 auto; padding-bottom: 60px; }
+
+    /* ── CARD BASE ── */
+    .card {
+      background: #fff; border-radius: 14px;
+      border: 1px solid #E8E8E8; margin: 14px 20px 0;
+      padding: 22px;
+      animation: fadeUp 0.38s ease both;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .card:nth-child(2) { animation-delay: 0.05s; }
+    .card:nth-child(3) { animation-delay: 0.10s; }
+    .card:nth-child(4) { animation-delay: 0.15s; }
+    .card:nth-child(5) { animation-delay: 0.20s; }
+
+    /* ── CONFIRMED BANNER ── */
+    .confirmed-banner {
+      background: #F0FDF4; border: 1px solid #BBF7D0;
+      border-radius: 14px; padding: 18px 22px;
+      margin: 14px 20px 0;
+      display: flex; align-items: center; gap: 14px;
+      animation: fadeUp 0.38s ease both;
+    }
+    .confirmed-icon { font-size: 2.2rem; flex-shrink: 0; }
+    .confirmed-title { font-family: 'Playfair Display', serif; font-size: 1.1rem; color: #16A34A; margin-bottom: 3px; }
+    .confirmed-sub   { font-size: 0.82rem; color: #555; }
+
+    /* ── DRIVER CARD ── */
+    .card-label {
+      font-size: 0.68rem; font-weight: 700; color: #888;
+      text-transform: uppercase; letter-spacing: 1px; margin-bottom: 14px;
+    }
+    .driver-top { display: flex; align-items: flex-start; gap: 16px; }
+    .driver-avatar {
+      width: 72px; height: 72px; border-radius: 50%;
+      background: #F0F4FF; border: 2px solid #E0E8FF;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2.4rem; flex-shrink: 0;
+    }
+    .driver-name { font-family: 'Playfair Display', serif; font-size: 1.15rem; color: #000; margin-bottom: 4px; }
+    .driver-rating {
+      display: flex; align-items: center; gap: 5px;
+      color: #F59E0B; font-size: 0.85rem; margin-bottom: 5px;
+    }
+    .driver-rating span { color: #666; font-size: 0.78rem; }
+    .driver-phone { font-size: 0.8rem; color: #666; }
+    .call-btn {
+      margin-left: auto; padding: 8px 16px;
+      border: 1.5px solid #E0E0E0; border-radius: 8px;
+      font-size: 0.82rem; font-weight: 600; color: #000;
+      transition: all 0.15s; flex-shrink: 0;
+    }
+    .call-btn:hover { background: #000; color: #fff; border-color: #000; }
+
+    .divider { height: 1px; background: #F0F0F0; margin: 14px 0; }
+
+    .vehicle-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+    }
+    .vehicle-item .v-label { font-size: 0.7rem; color: #888; margin-bottom: 2px; }
+    .vehicle-item .v-value { font-size: 0.88rem; font-weight: 600; color: #000; }
+    .vehicle-plate {
+      font-family: 'Space Mono', monospace; font-size: 0.85rem;
+      background: #F3F3F3; border: 1px solid #E0E0E0;
+      padding: 3px 8px; border-radius: 5px; display: inline-block;
+    }
+
+    /* ── BUS CARD ── */
+    .bus-card-inner {
+      text-align: center; padding: 16px 0;
+    }
+    .bus-card-icon { font-size: 3.5rem; }
+    .bus-card-title { font-family: 'Playfair Display', serif; font-size: 1.1rem; margin: 8px 0 4px; }
+    .bus-card-sub { font-size: 0.82rem; color: #888; }
+
+    /* ── TRIP DETAILS CARD ── */
+    .trip-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 0; border-bottom: 1px solid #F5F5F5;
+    }
+    .trip-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .trip-row .t-label { font-size: 0.82rem; color: #888; }
+    .trip-row .t-value { font-size: 0.92rem; font-weight: 600; text-align: right; max-width: 60%; }
+    .fare-highlight {
+      font-family: 'Space Mono', monospace; font-size: 1.2rem;
+      font-weight: 700; color: #000;
+    }
+
+    /* ── MAP CARD ── */
+    .map-card-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .map-card-title { font-family: 'Playfair Display', serif; font-size: 1rem; }
+    .map-card-sub   { font-size: 0.78rem; color: #888; }
+    #tripMap { width: 100%; height: 240px; border-radius: 10px; overflow: hidden; }
+
+    /* ── ACTION BUTTONS ── */
+    .actions-card { padding: 0; background: none; border: none; }
+    .action-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+      margin: 14px 20px 0;
+    }
+    .btn-action {
+      padding: 13px; border-radius: 10px;
+      font-size: 0.88rem; font-weight: 600;
+      display: flex; align-items: center; justify-content: center; gap: 7px;
+      transition: all 0.18s; cursor: pointer;
+    }
+    .btn-action--primary {
+      background: #000; color: #fff; border: none;
+    }
+    .btn-action--primary:hover { background: #333; }
+    .btn-action--ghost {
+      background: #fff; color: #000;
+      border: 1.5px solid #E0E0E0;
+    }
+    .btn-action--ghost:hover { border-color: #000; background: #F3F3F3; }
+
+    /* ── SOS ── */
+    .sos-wrap { margin: 10px 20px 0; }
+    .sos-btn {
+      width: 100%; padding: 13px;
+      border: 2px solid #EF4444; border-radius: 10px;
+      color: #EF4444; font-size: 0.9rem; font-weight: 700;
+      transition: all 0.18s; cursor: pointer; background: #FFF5F5;
+    }
+    .sos-btn:hover { background: #EF4444; color: #fff; }
+
+    /* ── TOAST ── */
+    .toast {
+      position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(10px);
+      background: #111; color: #fff; padding: 10px 22px; border-radius: 8px;
+      font-size: 0.84rem; font-weight: 500; opacity: 0; pointer-events: none;
+      transition: opacity 0.24s, transform 0.24s; z-index: 9999;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 480px) {
+      .driver-top  { flex-wrap: wrap; }
+      .vehicle-grid { grid-template-columns: 1fr 1fr; }
+      .action-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Nav -->
+<nav class="top-nav">
+  <div class="nav-brand" onclick="window.location.href='home.html'">
+    <div class="nav-brand-icon">UL</div>
+    UrbanLine
+  </div>
+  <div class="live-pill">
+    <div class="live-dot"></div>
+    Booking Confirmed
+  </div>
+  <div class="nav-right">
+    <button class="nav-home-btn" onclick="window.location.href='home.html'">🏠 Home</button>
+  </div>
+</nav>
+
+<div class="page" id="pageContent">
+  <!-- filled by JS -->
+</div>
+
+<div class="toast" id="toastEl"></div>
+
+<script src="js/app.js"></script>
+<script src="js/fare.js"></script>
+<script>
+/* ══════════════════════════════════════════
+   AUTH CHECK
+══════════════════════════════════════════ */
+if (!App.user && localStorage.getItem('ul_username')) {
+  App.user = { name: localStorage.getItem('ul_username'), phone: '' };
+}
+if (!App.user) { window.location.href = 'login.html'; }
+
+const trip = App.trip;
+if (!trip)   { window.location.href = 'home.html'; }
+
+/* ══════════════════════════════════════════
+   COORDS (for map)
+══════════════════════════════════════════ */
+const GWL_COORDS = {
+  "Gwalior Fort":{ lat:26.2344, lng:78.1701 },"Jai Vilas Palace":{ lat:26.2064, lng:78.1801 },
+  "Gwalior Junction":{ lat:26.2183, lng:78.1828 },"Gwalior Airport":{ lat:26.2934, lng:78.2278 },
+  "New Bus Stand":{ lat:26.2102, lng:78.1638 },"Old Bus Stand":{ lat:26.2148, lng:78.1822 },
+  "City Center Mall":{ lat:26.2199, lng:78.2050 },"GRMC Hospital":{ lat:26.2101, lng:78.1770 },
+  "Jay Arogya Hospital":{ lat:26.2149, lng:78.1803 },"KH Hospital":{ lat:26.2300, lng:78.1940 },
+  "Birla Hospital":{ lat:26.2097, lng:78.1621 },"IITM Gwalior":{ lat:26.1933, lng:78.1756 },
+  "Jiwaji University":{ lat:26.2044, lng:78.1655 },"Lashkar":{ lat:26.2125, lng:78.1815 },
+  "Morar":{ lat:26.2310, lng:78.1960 },"Thatipur":{ lat:26.2260, lng:78.2110 },
+  "Hazira":{ lat:26.2185, lng:78.1745 },"Padav":{ lat:26.2229, lng:78.1743 },
+  "Phool Bagh":{ lat:26.2138, lng:78.1796 },"Maharajpura":{ lat:26.2915, lng:78.2102 },
+  "Kampu":{ lat:26.1901, lng:78.1602 },"Birlanagar":{ lat:26.2100, lng:78.1620 },
+  "Gola Ka Mandir":{ lat:26.2198, lng:78.2042 },"Bahodapur":{ lat:26.2325, lng:78.1982 },
+  "Shakti Nagar":{ lat:26.2070, lng:78.1944 },"Gandhi Road":{ lat:26.2188, lng:78.1800 },
+  "Tansen Tomb":{ lat:26.2181, lng:78.1737 },"Sarafa Bazar":{ lat:26.2130, lng:78.1830 },
+  "Bada Bazar":{ lat:26.2160, lng:78.1780 },"Madhoganj":{ lat:26.2170, lng:78.1780 },
+  "Govindpuri":{ lat:26.2250, lng:78.2140 },"Sanjay Nagar":{ lat:26.2280, lng:78.2010 },
+  "Jhansi Road":{ lat:26.2059, lng:78.1572 },"Sas Bahu Temple":{ lat:26.2370, lng:78.1690 },
+  "Usha Kiran Palace":{ lat:26.2089, lng:78.1872 },"Gopal Mandir":{ lat:26.2175, lng:78.1787 },
+  "Dada Dham":{ lat:26.2235, lng:78.2118 },"Surya Nagar":{ lat:26.2268, lng:78.1932 },
+  "Agra": { lat: 27.1767, lng: 78.0081 },
+  "Jhansi": { lat: 25.4484, lng: 78.5685 },
+  "Morena": { lat: 26.4947, lng: 78.0051 },
+  "Datia": { lat: 25.6669, lng: 78.4632 },
+  "Dholpur": { lat: 26.7011, lng: 77.8932 },
+  "Shivpuri": { lat: 25.4332, lng: 77.6538 },
+};
+
+function getCoord(name) {
+  return GWL_COORDS[name] || { lat: 26.2183, lng: 78.1828 };
+}
+
+function formatTime(m) {
+  if (m < 60) return m + ' min';
+  return Math.floor(m/60)+'h '+(m%60)+'m';
+}
+
+/* ══════════════════════════════════════════
+   BUILD PAGE
+══════════════════════════════════════════ */
+const d   = trip.driver;
+const cfg = FARE_CONFIG?.[trip.mode] || {};
+const fromC = getCoord(trip.from);
+let toC   = getCoord(trip.to);
+
+const srv = App.booking?.serviceType || 'ride';
+let fromLbl = '📍 From';
+let toLbl = '🏁 To';
+let etaLbl = '⏱️ ETA';
+let etaVal = formatTime(trip.eta||15);
+let bannerText = `Your driver is on the way — arrives in ~${Math.ceil((trip.eta||10)*0.25)} min`;
+
+let confTitle = "Ride Confirmed!";
+let driverLbl = "Your Driver";
+
+if (srv === 'parcel') {
+  fromLbl = '📦 Sender';
+  toLbl = '📍 Receiver';
+  bannerText = `Your delivery partner is arriving in ~${Math.ceil((trip.eta||10)*0.25)} min`;
+  confTitle = "Request Accepted";
+  driverLbl = "Delivery Partner";
+} else if (srv === 'rent') {
+  fromLbl = '📍 Pickup';
+  toLbl = '⏱️ Package';
+  etaLbl = '⏳ Duration';
+  etaVal = (trip.eta/60) + ' Hours'; 
+  bannerText = `Your rental ${trip.mode} is arriving in ~10 min`;
+  toC = { lat: fromC.lat + 0.01, lng: fromC.lng + 0.01 }; // Offset for rent map
+  confTitle = "Rental Vehicle Confirmed";
+  driverLbl = "Vehicle Owner Details";
+} else if (srv === 'intercity') {
+  bannerText = `Your outstation driver is arriving in ~15 min`;
+}
+
+// DRIVER UI
+let driverHtml = '';
+if (d) {
+  if (srv === 'rent') {
+    // Custom UI for rentals
+    driverHtml = `
+      <div class="driver-top">
+        <div class="driver-avatar">🏷️</div>
+        <div style="flex:1;">
+          <div class="driver-name">${d.name} Agencies</div>
+          <div class="driver-rating">✓ <strong>Verified Partner</strong></div>
+          <div class="driver-phone">📱 +91 ${d.phone || 'XXXXXXXXXX'}</div>
+        </div>
+        <button class="call-btn" onclick="showToast('📞 Calling Owner...')">📞 Call</button>
+      </div>
+      <div class="divider"></div>
+      <div class="vehicle-grid">
+        <div class="vehicle-item"><div class="v-label">Vehicle</div><div class="v-value">${d.vehicle || '—'}</div></div>
+        <div class="vehicle-item"><div class="v-label">Reg</div><div class="v-value"><span class="vehicle-plate">${d.plate || '—'}</span></div></div>
+        <div class="vehicle-item"><div class="v-label">Mode</div><div class="v-value">${trip.mode}</div></div>
+        <div class="vehicle-item"><div class="v-label">Your ID</div><div class="v-value">Verified ✅</div></div>
+      </div>
+    `;
+  } else {
+    driverHtml = `
+      <div class="driver-top">
+        <div class="driver-avatar">${d.avatar || '👨‍✈️'}</div>
+        <div style="flex:1;">
+          <div class="driver-name">${d.name}</div>
+          <div class="driver-rating">★ <strong>${d.rating}</strong> <span>· ${(d.rides||0).toLocaleString()} rides</span></div>
+          <div class="driver-phone">📱 +91 ${d.phone || 'XXXXXXXXXX'}</div>
+        </div>
+        <button class="call-btn" onclick="showToast('📞 Calling ${d.name}…')">📞 Call</button>
+      </div>
+      <div class="divider"></div>
+      <div class="vehicle-grid">
+        <div class="vehicle-item"><div class="v-label">Vehicle</div><div class="v-value">${d.vehicle || '—'}</div></div>
+        <div class="vehicle-item"><div class="v-label">Colour</div><div class="v-value">${d.color || '—'}</div></div>
+        <div class="vehicle-item"><div class="v-label">Mode</div><div class="v-value">${cfg.icon||''} ${trip.mode}</div></div>
+        <div class="vehicle-item"><div class="v-label">Plate</div><div class="v-value"><span class="vehicle-plate">${d.plate || '—'}</span></div></div>
+      </div>
+    `;
+  }
+} else {
+  driverHtml = `
+    <div class="bus-card-inner">
+      <div class="bus-card-icon">🚌</div>
+      <div class="bus-card-title">City Bus Service</div>
+      <div class="bus-card-sub">Gwalior City Bus · Board at nearest stop</div>
+    </div>
+  `;
+}
+
+const page = document.getElementById('pageContent');
+page.innerHTML = `
+
+  <!-- CONFIRMED BANNER -->
+  <div class="confirmed-banner">
+    <div class="confirmed-icon">✅</div>
+    <div>
+      <div class="confirmed-title">${confTitle}</div>
+      <div class="confirmed-sub" id="etaMsg">${bannerText}</div>
+    </div>
+  </div>
+
+  <!-- DRIVER CARD -->
+  <div class="card" style="animation-delay:0.05s;">
+    <div class="card-label">${driverLbl}</div>
+    ${driverHtml}
+  </div>
+
+  <!-- TRIP DETAILS -->
+  <div class="card" style="animation-delay:0.10s;">
+    <div class="card-label">📋 Trip Details</div>
+    <div class="trip-row"><span class="t-label">${fromLbl}</span><span class="t-value">${trip.from}</span></div>
+    <div class="trip-row"><span class="t-label">${toLbl}</span><span class="t-value">${trip.to}</span></div>
+    <div class="trip-row"><span class="t-label">📏 Distance</span><span class="t-value">${trip.dist} km</span></div>
+    <div class="trip-row"><span class="t-label">${etaLbl}</span><span class="t-value">${etaVal}</span></div>
+    <div class="trip-row"><span class="t-label">📅 Date & Time</span><span class="t-value">${trip.date||''} ${trip.time||''}</span></div>
+    <div class="trip-row"><span class="t-label">💰 Estimated Fare</span><span class="t-value fare-highlight">₹${trip.fare}</span></div>
+    <div class="trip-row"><span class="t-label">💳 Payment</span><span class="t-value">Cash / UPI</span></div>
+  </div>
+
+  <!-- ROUTE MAP -->
+  <div class="card" style="animation-delay:0.15s;">
+    <div class="map-card-header">
+      <div class="map-card-title">🗺️ Route Preview</div>
+      <div class="map-card-sub">${trip.from} → ${trip.to}</div>
+    </div>
+    <div id="tripMap"></div>
+  </div>
+
+`;
+
+// Action buttons outside card
+page.insertAdjacentHTML('beforeend', `
+  <div class="action-grid">
+    <button class="btn-action btn-action--primary" onclick="window.location.href='tracking.html'">📍 Track Live Ride</button>
+    <button class="btn-action btn-action--ghost"   onclick="shareTrip()">📤 Share Details</button>
+  </div>
+  <div class="sos-wrap">
+    <button class="sos-btn" onclick="sosAlert()">🆘 SOS — Emergency</button>
+  </div>
+`);
+
+/* ══════════════════════════════════════════
+   MAP
+══════════════════════════════════════════ */
+const map = L.map('tripMap', { zoomControl: false, attributionControl: false })
+              .setView([(fromC.lat+toC.lat)/2, (fromC.lng+toC.lng)/2], 13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+const iconA = L.divIcon({
+  html:`<div style="background:#000;color:#fff;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.65rem;font-weight:700;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.2);">A</div>`,
+  iconSize:[26,26], iconAnchor:[13,13], className:''
+});
+const iconB = L.divIcon({
+  html:`<div style="background:#444;color:#fff;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.65rem;font-weight:700;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.2);">B</div>`,
+  iconSize:[26,26], iconAnchor:[13,13], className:''
+});
+L.marker([fromC.lat, fromC.lng], {icon:iconA}).addTo(map).bindPopup('📍 '+trip.from);
+L.marker([toC.lat,   toC.lng  ], {icon:iconB}).addTo(map).bindPopup('🏁 '+trip.to);
+L.polyline([[fromC.lat,fromC.lng],[toC.lat,toC.lng]], {color:'#000',weight:3,dashArray:'6 6',opacity:0.8}).addTo(map);
+map.fitBounds([[fromC.lat,fromC.lng],[toC.lat,toC.lng]], {padding:[30,30]});
+
+/* ══════════════════════════════════════════
+   ACTIONS
+══════════════════════════════════════════ */
+function shareTrip() {
+  const txt = `I'm taking a ${trip.mode} from ${trip.from} to ${trip.to} via UrbanLine! ETA: ${formatTime(trip.eta||15)}`;
+  if (navigator.share) {
+    navigator.share({ title:'UrbanLine Trip', text:txt, url:window.location.href });
+  } else {
+    navigator.clipboard?.writeText(txt).catch(()=>{});
+    showToast('✅ Trip details copied!');
+  }
+}
+
+function sosAlert() {
+  if (confirm('🆘 Send SOS to emergency contacts and UrbanLine support?')) {
+    showToast('🆘 SOS sent! Help is on the way.');
+  }
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toastEl');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+</script>
+</body>
+</html>

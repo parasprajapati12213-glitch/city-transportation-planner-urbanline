@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>UrbanLine — Route & Fare Options</title>
+  <meta name="description" content="Compare ride fares across Bus, Auto, Bike, Cab, Premium and SUV for your Gwalior trip."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800;900&family=Poppins:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Poppins', sans-serif; background: #F7F7F7; color: #000; -webkit-font-smoothing: antialiased; }
+    a { text-decoration: none; color: inherit; }
+    button { font-family: 'Poppins', sans-serif; cursor: pointer; border: none; background: none; }
+
+    /* ── LOADING OVERLAY ── */
+    .loading-overlay {
+      position: fixed; inset: 0; background: #fff; z-index: 2000;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+    }
+    .loading-overlay.hide { display: none; }
+    .spin {
+      width: 40px; height: 40px; border: 3px solid #E8E8E8;
+      border-top-color: #000; border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-title { font-family: 'Playfair Display', serif; font-size: 1.2rem; color: #000; }
+    .loading-sub   { font-size: 0.82rem; color: #888; }
+
+    /* ── TOP NAV ── */
+    .top-nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 800;
+      height: 56px; background: #fff; border-bottom: 1px solid #E8E8E8;
+      display: flex; align-items: center; padding: 0 20px; gap: 12px;
+    }
+    .nav-brand {
+      display: flex; align-items: center; gap: 8px;
+      font-family: 'Playfair Display', serif; font-size: 1.1rem; font-weight: 900; cursor: pointer;
+    }
+    .nav-brand-icon {
+      width: 34px; height: 34px; background: #000; border-radius: 9px;
+      display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 0.75rem; font-weight: 900;
+    }
+    .back-btn {
+      margin-left: auto; display: flex; align-items: center; gap: 5px;
+      font-size: 0.85rem; font-weight: 500; color: #555;
+      padding: 7px 14px; border: 1px solid #E0E0E0; border-radius: 8px;
+      transition: all 0.15s; cursor: pointer;
+    }
+    .back-btn:hover { background: #F3F3F3; color: #000; }
+
+    /* ── PAGE LAYOUT ── */
+    .page { padding-top: 56px; max-width: 800px; margin: 0 auto; padding-bottom: 60px; }
+
+    /* ── ROUTE HEADER ── */
+    .route-header {
+      background: #fff; border-bottom: 1px solid #E8E8E8;
+      padding: 18px 20px 16px; position: sticky; top: 56px; z-index: 100;
+    }
+    .route-bar {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 0.95rem; flex-wrap: wrap;
+    }
+    .route-from { font-weight: 700; color: #000; max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .route-arrow { color: #999; font-size: 1rem; flex-shrink: 0; }
+    .route-to   { font-weight: 700; color: #000; max-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .route-meta {
+      margin-left: auto; display: flex; gap: 16px;
+      font-family: 'Space Mono', monospace; font-size: 0.72rem; color: #666;
+    }
+    .route-meta span { display: flex; align-items: center; gap: 4px; }
+
+    /* ── SORT TABS ── */
+    .sort-row {
+      display: flex; gap: 8px; padding: 14px 20px 0;
+    }
+    .sort-tab {
+      flex: 1; padding: 10px 8px; text-align: center;
+      border-radius: 8px; border: 1.5px solid #E8E8E8;
+      font-size: 0.82rem; font-weight: 600; color: #666;
+      cursor: pointer; transition: all 0.15s; background: #fff;
+    }
+    .sort-tab.active { background: #000; color: #fff; border-color: #000; }
+    .sort-tab:hover:not(.active) { border-color: #000; color: #000; }
+
+    /* ── MAP PREVIEW ── */
+    .map-section { padding: 14px 20px 0; }
+    .map-box {
+      border-radius: 12px; overflow: hidden;
+      border: 1px solid #E8E8E8;
+      height: 200px;
+    }
+    #routeMap { width: 100%; height: 100%; }
+
+    /* ── FARE CARDS ── */
+    .fares-section { padding: 14px 20px 0; display: flex; flex-direction: column; gap: 12px; }
+    .fare-card {
+      background: #fff; border-radius: 12px;
+      border: 1.5px solid #E8E8E8;
+      padding: 18px 20px; display: flex; align-items: center; gap: 14px;
+      cursor: pointer; transition: all 0.18s; position: relative; overflow: hidden;
+    }
+    .fare-card:hover { border-color: #000; box-shadow: 0 4px 20px rgba(0,0,0,0.1); transform: translateY(-1px); }
+    .fare-card.recommended { border-color: #000; }
+    .best-badge {
+      position: absolute; top: 0; right: 0;
+      background: #000; color: #fff;
+      font-size: 0.62rem; font-weight: 700; letter-spacing: 0.5px;
+      padding: 4px 10px; border-radius: 0 0 0 8px;
+    }
+    .fare-icon {
+      width: 52px; height: 52px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.7rem; flex-shrink: 0;
+    }
+    .fare-info { flex: 1; min-width: 0; }
+    .fare-name { font-weight: 700; font-size: 0.95rem; color: #000; margin-bottom: 2px; }
+    .fare-desc { font-size: 0.78rem; color: #888; margin-bottom: 6px; }
+    .fare-meta { display: flex; gap: 12px; }
+    .fare-meta-item { font-size: 0.75rem; color: #666; display: flex; align-items: center; gap: 3px; }
+    .fare-right { text-align: right; flex-shrink: 0; }
+    .fare-amount {
+      font-family: 'Space Mono', monospace; font-size: 1.5rem;
+      font-weight: 700; color: #000;
+    }
+    .fare-eta { font-size: 0.75rem; color: #888; margin: 2px 0 8px; }
+    .btn-book {
+      padding: 8px 18px; background: #000; color: #fff;
+      border-radius: 7px; font-size: 0.83rem; font-weight: 600;
+      transition: background 0.15s;
+    }
+    .btn-book:hover { background: #333; }
+
+    /* ── NO ROUTE ── */
+    .no-route {
+      background: #fff; border-radius: 12px; padding: 40px 20px;
+      text-align: center; border: 1.5px solid #E8E8E8; margin: 14px 20px 0;
+    }
+    .no-route h3 { font-family: 'Playfair Display', serif; font-size: 1.2rem; margin-bottom: 8px; }
+    .no-route p  { font-size: 0.85rem; color: #888; margin-bottom: 16px; }
+    .btn-back-home {
+      display: inline-block; padding: 11px 24px;
+      background: #000; color: #fff; border-radius: 8px;
+      font-size: 0.88rem; font-weight: 600; cursor: pointer;
+    }
+
+    .toast {
+      position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(10px);
+      background: #111; color: #fff; padding: 10px 22px; border-radius: 8px;
+      font-size: 0.84rem; font-weight: 500; opacity: 0; pointer-events: none;
+      transition: opacity 0.24s, transform 0.24s; z-index: 9999;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ── RENTAL MODAL ── */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9000;
+      display: none; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.2s;
+    }
+    .modal-overlay.active { display: flex; opacity: 1; }
+    .modal-box {
+      background: #fff; width: 90%; max-width: 400px; border-radius: 12px;
+      padding: 24px; position: relative; transform: translateY(20px); transition: transform 0.2s;
+    }
+    .modal-overlay.active .modal-box { transform: translateY(0); }
+    .modal-title { font-family: 'Playfair Display', serif; font-size: 1.2rem; font-weight: 800; margin-bottom: 8px; }
+    .modal-desc { font-size: 0.85rem; color: #666; margin-bottom: 20px; }
+    .modal-input {
+      width: 100%; padding: 12px; border: 1px solid #E8E8E8; border-radius: 8px;
+      font-size: 0.9rem; margin-bottom: 14px; font-family: 'Space Mono', monospace;
+    }
+    .modal-btn-row { display: flex; gap: 10px; margin-top: 10px; }
+    .modal-btn {
+      flex: 1; padding: 12px; border-radius: 8px; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+    }
+    .modal-btn--cancel { background: #F3F3F3; color: #555; border: none; }
+    .modal-btn--confirm { background: #000; color: #fff; border: none; }
+
+    /* Flowchart styles */
+    .route-flowchart {
+      background: #fff; border-radius: 12px; border: 1px solid #EAEAEA;
+      padding: 16px; margin-top: 12px; margin-bottom: 20px;
+    }
+    .route-flowchart h4 { font-family: 'Playfair Display', serif; margin-top: 0; margin-bottom: 15px; font-weight: 800; font-size: 1.1rem; }
+    .flow-step { display: flex; gap: 14px; position: relative; padding-bottom: 16px; }
+    .flow-step::before { content:''; position:absolute; left:6px; top:16px; bottom:0; width:2px; background:#D0D0D0; }
+    .flow-step:last-child::before { display: none; }
+    .flow-step:last-child { padding-bottom: 0; }
+    .flow-dot { width: 14px; height: 14px; border-radius: 50%; background: #C8960C; border: 2px solid #fff; box-shadow: 0 0 0 1px #C8960C; z-index: 1; margin-top: 2px; }
+    .flow-content { flex: 1; }
+    .flow-name { font-weight: 700; font-size: 0.95rem; color: #111; }
+    .flow-dist { font-size: 0.8rem; color: #666; margin-top: 2px; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .fade-up { animation: fadeUp 0.38s ease both; }
+
+    @media (max-width: 600px) {
+      .route-meta { display: none; }
+      .fare-card  { flex-wrap: wrap; }
+      .fare-right { width: 100%; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #F0F0F0; padding-top: 12px; margin-top: 4px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Loading -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spin"></div>
+  <div class="loading-title">Finding best routes…</div>
+  <div class="loading-sub">Calculating fares for all modes</div>
+</div>
+
+<!-- Nav -->
+<nav class="top-nav">
+  <div class="nav-brand" onclick="window.location.href='home.html'">
+    <div class="nav-brand-icon">UL</div>
+    UrbanLine
+  </div>
+  <button class="back-btn" onclick="window.location.href='home.html'">← Change route</button>
+</nav>
+
+<div class="page">
+  <!-- Route Header -->
+  <div class="route-header">
+    <div class="route-bar">
+      <span class="route-from" id="fromLabel">—</span>
+      <span class="route-arrow">→</span>
+      <span class="route-to"   id="toLabel">—</span>
+      <div class="route-meta">
+        <span>📏 <strong id="distLabel">—</strong></span>
+        <span>📅 <span id="dateLabel">—</span></span>
+        <span>🕐 <span id="timeLabel">—</span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sort Tabs -->
+  <div class="sort-row">
+    <button class="sort-tab active" id="tab-cheapest" onclick="sortBy('cheapest')">💰 Cheapest</button>
+    <button class="sort-tab"        id="tab-fastest"  onclick="sortBy('fastest')">⚡ Fastest</button>
+    <button class="sort-tab"        id="tab-balanced" onclick="sortBy('balanced')">⚖️ Balanced</button>
+  </div>
+
+  <!-- Map & Flowchart -->
+  <div class="map-section">
+    <div class="map-box"><div id="routeMap"></div></div>
+    <div id="routeFlowchart" class="route-flowchart fade-up" style="display:none;"></div>
+  </div>
+
+  <!-- Fares -->
+  <div class="fares-section" id="faresSection"></div>
+</div>
+
+<div class="modal-overlay" id="rentalModal">
+  <div class="modal-box">
+    <div class="modal-title">Verification Required</div>
+    <div class="modal-desc">To confirm this rental, please provide your identification details.</div>
+    <input type="text" id="aadharInput" class="modal-input" placeholder="Aadhar No. (e.g. 1234 5678 9012)" />
+    <input type="text" id="dlInput" class="modal-input" placeholder="Driving License No." />
+    <div class="modal-btn-row">
+      <button class="modal-btn modal-btn--cancel" onclick="closeRentalModal()">Cancel</button>
+      <button class="modal-btn modal-btn--confirm" onclick="confirmRental()">Confirm Rental</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toastEl"></div>
+
+<script src="js/graph.js"></script>
+<script src="js/app.js"></script>
+<script src="js/fare.js"></script>
+<script>
+/* ══════════════════════════════════════════
+   GWALIOR LOCATION COORDS (for map + distance)
+══════════════════════════════════════════ */
+const GWL_COORDS = {
+  "Gwalior Fort":          { lat:26.2344, lng:78.1701 },
+  "Jai Vilas Palace":      { lat:26.2064, lng:78.1801 },
+  "Gwalior Junction":      { lat:26.2183, lng:78.1828 },
+  "Gwalior Airport":       { lat:26.2934, lng:78.2278 },
+  "New Bus Stand":         { lat:26.2102, lng:78.1638 },
+  "Old Bus Stand":         { lat:26.2148, lng:78.1822 },
+  "City Center Mall":      { lat:26.2199, lng:78.2050 },
+  "Sarafa Bazar":          { lat:26.2130, lng:78.1830 },
+  "Bada Bazar":            { lat:26.2160, lng:78.1780 },
+  "GRMC Hospital":         { lat:26.2101, lng:78.1770 },
+  "Jay Arogya Hospital":   { lat:26.2149, lng:78.1803 },
+  "KH Hospital":           { lat:26.2300, lng:78.1940 },
+  "Birla Hospital":        { lat:26.2097, lng:78.1621 },
+  "IITM Gwalior":          { lat:26.1933, lng:78.1756 },
+  "Jiwaji University":     { lat:26.2044, lng:78.1655 },
+  "KRG College":           { lat:26.2134, lng:78.1792 },
+  "ITM University":        { lat:26.1750, lng:78.1310 },
+  "MLK College":           { lat:26.2179, lng:78.1750 },
+  "Lashkar":               { lat:26.2125, lng:78.1815 },
+  "Morar":                 { lat:26.2310, lng:78.1960 },
+  "Thatipur":              { lat:26.2260, lng:78.2110 },
+  "Madhoganj":             { lat:26.2170, lng:78.1780 },
+  "Hazira":                { lat:26.2185, lng:78.1745 },
+  "Padav":                 { lat:26.2229, lng:78.1743 },
+  "Phool Bagh":            { lat:26.2138, lng:78.1796 },
+  "Maharajpura":           { lat:26.2915, lng:78.2102 },
+  "Kampu":                 { lat:26.1901, lng:78.1602 },
+  "Birlanagar":            { lat:26.2100, lng:78.1620 },
+  "Gola Ka Mandir":        { lat:26.2198, lng:78.2042 },
+  "Bahodapur":             { lat:26.2325, lng:78.1982 },
+  "Shakti Nagar":          { lat:26.2070, lng:78.1944 },
+  "Vinay Nagar":           { lat:26.2048, lng:78.1904 },
+  "Jayendraganj":          { lat:26.2118, lng:78.1851 },
+  "Govindpuri":            { lat:26.2250, lng:78.2140 },
+  "Sanjay Nagar":          { lat:26.2280, lng:78.2010 },
+  "Sipri Bazar":           { lat:26.2195, lng:78.1875 },
+  "Tansen Nagar":          { lat:26.2151, lng:78.1884 },
+  "Tansen Tomb":           { lat:26.2181, lng:78.1737 },
+  "Usha Kiran Palace":     { lat:26.2089, lng:78.1872 },
+  "Hotel Shelter":         { lat:26.2222, lng:78.1731 },
+  "Gopal Mandir":          { lat:26.2175, lng:78.1787 },
+  "Dada Dham":             { lat:26.2235, lng:78.2118 },
+  "Gandhi Road":           { lat:26.2188, lng:78.1800 },
+  "Jhansi Road":           { lat:26.2059, lng:78.1572 },
+  "Sas Bahu Temple":       { lat:26.2370, lng:78.1690 },
+  "Gujari Mahal":          { lat:26.2360, lng:78.1680 },
+  "Bharat Hospital":       { lat:26.2250, lng:78.2110 },
+  "Surya Nagar":           { lat:26.2268, lng:78.1932 },
+  "Sector A Ratan Colony": { lat:26.2085, lng:78.1655 },
+  "MP Tourism Office":     { lat:26.2230, lng:78.1740 },
+  "Agra": { lat: 27.1767, lng: 78.0081 },
+  "Jhansi": { lat: 25.4484, lng: 78.5685 },
+  "Morena": { lat: 26.4947, lng: 78.0051 },
+  "Datia": { lat: 25.6669, lng: 78.4632 },
+  "Dholpur": { lat: 26.7011, lng: 77.8932 },
+  "Shivpuri": { lat: 25.4332, lng: 77.6538 },
+};
+
+/* ══════════════════════════════════════════
+   HAVERSINE DISTANCE
+══════════════════════════════════════════ */
+function haversine(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180) * Math.cos(lat2*Math.PI/180) * Math.sin(dLng/2)**2;
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  return parseFloat((R * c * 1.35).toFixed(1)); // ×1.35 for road factor
+}
+
+/* ══════════════════════════════════════════
+   INIT
+══════════════════════════════════════════ */
+// Restore session from localStorage
+if (!App.user && localStorage.getItem('ul_username')) {
+  App.user = { name: localStorage.getItem('ul_username'), phone: '' };
+}
+if (!App.user) { window.location.href = 'login.html'; }
+
+const booking = App.booking;
+if (!booking) { window.location.href = 'home.html'; }
+
+const { from, to, date, time, mode, serviceType } = booking;
+
+let distKm = 0;
+let baseTime = 0;
+let fromCoord = typeof LOCATIONS !== 'undefined' && LOCATIONS[from] ? LOCATIONS[from] : { lat: 26.2183, lng: 78.1828 };
+let toCoord = null;
+
+if (serviceType === 'rent') {
+  const [hrs, km] = to.split('_').map(Number);
+  distKm = km;
+  baseTime = hrs * 60;
+  // Make toCoord slightly offset for map pinning
+  toCoord = { lat: fromCoord.lat + 0.01, lng: fromCoord.lng + 0.01 };
+  
+  document.getElementById('fromLabel').textContent = from;
+  document.getElementById('toLabel').textContent   = `${hrs} hr Package`;
+  document.getElementById('distLabel').textContent = `${km} km limit`;
+} else {
+  toCoord = typeof LOCATIONS !== 'undefined' && LOCATIONS[to] ? LOCATIONS[to] : { lat: 26.2183, lng: 78.1828 };
+  distKm = haversine(fromCoord.lat, fromCoord.lng, toCoord.lat, toCoord.lng);
+  baseTime = Math.ceil((distKm / 30) * 60);
+
+  document.getElementById('fromLabel').textContent = from;
+  document.getElementById('toLabel').textContent   = serviceType === 'parcel' ? `Receiver: ${to}` : to;
+  document.getElementById('distLabel').textContent = "Shortest Distance: " + distKm + ' km';
+}
+
+document.getElementById('dateLabel').textContent = date  || '—';
+document.getElementById('timeLabel').textContent = time  || '—';
+
+/* ══════════════════════════════════════════
+   MAP
+══════════════════════════════════════════ */
+const map = L.map('routeMap', { zoomControl: false, attributionControl: false })
+              .setView([(fromCoord.lat + toCoord.lat)/2, (fromCoord.lng + toCoord.lng)/2], 13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+const fromIcon = L.divIcon({
+  html: `<div style="background:#000;color:#fff;width:26px;height:26px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;font-size:0.65rem;font-weight:700;
+    border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.2);">A</div>`,
+  iconSize:[26,26], iconAnchor:[13,13], className:''
+});
+const toIcon = L.divIcon({
+  html: `<div style="background:#444;color:#fff;width:26px;height:26px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;font-size:0.65rem;font-weight:700;
+    border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.2);">B</div>`,
+  iconSize:[26,26], iconAnchor:[13,13], className:''
+});
+
+let allFares = [];
+let currentSort = 'cheapest';
+
+async function initRoute() {
+  let finalPath = [[fromCoord.lat, fromCoord.lng], [toCoord.lat, toCoord.lng]];
+  let intermediateStops = [];
+  let cColor = '#000';
+  let cWeight = 3;
+  let cDash = '6 6';
+
+  // Request actual shortest path using local JS Dijkstra
+  if (serviceType !== 'rent' && serviceType !== 'intercity') {
+    try {
+      const data = (typeof runDijkstra === 'function') ? runDijkstra(from, to) : { error: true };
+      if (!data.error) {
+        if (data.path_coords && data.path_coords.length > 0) {
+          finalPath = data.path_coords.map(p => [p.lat, p.lng]);
+          distKm = parseFloat(data.distance.toFixed(1));
+          baseTime = Math.ceil((distKm / 30) * 60);
+
+          // Update distance label 
+          document.getElementById('distLabel').textContent = "Shortest Distance: " + distKm + ' km';
+
+          // Solid Red Route mapped to street logic
+          cColor = '#0066FF'; cWeight = 5; cDash = '';
+
+          // Flowchart Generation
+          const flowchart = document.getElementById('routeFlowchart');
+          flowchart.style.display = 'block';
+          flowchart.innerHTML = '<h4>🗺️ Shortest Route Flowchart</h4>';
+          
+          data.path_names.forEach((name, i) => {
+              const step = document.createElement('div');
+              step.className = 'flow-step';
+              let subText = (i === 0) ? 'Starting Point' : (i === data.path_names.length - 1) ? 'Destination' : 'Intermediate Stop';
+              step.innerHTML = `
+                <div class="flow-dot"></div>
+                <div class="flow-content">
+                  <div class="flow-name">${name}</div>
+                  <div class="flow-dist">${subText}</div>
+                </div>
+              `;
+              flowchart.appendChild(step);
+          });
+          
+          for (let i = 1; i < data.path_coords.length - 1; i++) {
+             intermediateStops.push({
+                 lat: data.path_coords[i].lat,
+                 lng: data.path_coords[i].lng,
+                 name: data.path_names[i]
+             });
+          }
+
+          // Fetch real roads visually from OSRM to show perfectly shaped streets
+          try {
+            const coordsStr = data.path_coords.map(p => p.lng + ',' + p.lat).join(';');
+            const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${coordsStr}?overview=full&geometries=geojson`;
+            const osrmRes = await fetch(osrmUrl);
+            const osrmData = await osrmRes.json();
+            if(osrmData.routes && osrmData.routes[0]) {
+               finalPath = osrmData.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+            }
+          } catch(err) {
+             console.warn("OSRM real road trace failed. Using straight line interpolation.");
+          }
+        }
+      }
+    } catch(e) {
+      console.warn('Dijkstra execution failed. Falling back to simple straight-line estimation.', e);
+    }
+  }
+
+  // Draw Map Connectors
+  L.marker(finalPath[0], {icon:fromIcon}).addTo(map).bindPopup('📍 '+from);
+  L.marker(finalPath[finalPath.length-1], {icon:toIcon}).addTo(map).bindPopup('🏁 '+to);
+
+  // Add highly visible dots + popups for intermediary stops from Dijkstra!
+  intermediateStops.forEach(stop => {
+    L.circleMarker([stop.lat, stop.lng], {
+      radius: 6, color: '#C8960C', fillColor: '#FFF', fillOpacity: 1, weight: 3
+    }).addTo(map).bindPopup('🛑 Extra Stop: ' + stop.name);
+  });
+
+  const poly = L.polyline(finalPath, {color: cColor, weight: cWeight, dashArray: cDash, opacity:0.8}).addTo(map);
+  map.fitBounds(poly.getBounds(), {padding:[30,30]});
+
+  // Proceed with Fare Calculus
+  allFares = getAllFares(distKm, baseTime);
+
+  if (serviceType === 'parcel') {
+    allFares = allFares.filter(f => f.mode === 'Connect');
+  } else if (serviceType === 'rent') {
+    allFares = allFares.filter(f => f.mode.startsWith('Rent'));
+    const hrs = Number(to.split('_')[0]);
+    allFares.forEach(f => {
+      f.fare = f.baseFare * hrs;
+      f.eta = hrs * 60;
+    });
+  } else if (serviceType === 'intercity') {
+    allFares = allFares.filter(f => f.mode.startsWith('Intercity'));
+  } else {
+    // Standard ride modes
+    allFares = allFares.filter(f => !['Connect','Intercity Cab','Intercity Premium','Intercity SUV','Rent Bike','Rent Cab'].includes(f.mode));
+  }
+
+  if (mode && mode !== 'All') {
+    const filtered = allFares.filter(f => f.mode === mode);
+    if (filtered.length) allFares = filtered;
+  }
+
+  const minFare = Math.min(...allFares.map(f => f.fare));
+  const minEta  = Math.min(...allFares.map(f => f.eta));
+  allFares.forEach(f => {
+    f.isCheapest = f.fare === minFare;
+    f.isFastest  = f.eta  === minEta;
+  });
+
+  const balanced = allFares.reduce((best, f) => {
+    const s  = (f.fare/minFare) + (f.eta/minEta);
+    const bs = (best.fare/minFare) + (best.eta/minEta);
+    return s < bs ? f : best;
+  }, allFares[0]);
+  if (balanced) balanced.isBalanced = true;
+
+  // Kill loading after processing 
+  setTimeout(() => {
+    document.getElementById('loadingOverlay').classList.add('hide');
+    renderFares('cheapest');
+  }, 300);
+}
+
+// Start
+initRoute();
+
+/* ══════════════════════════════════════════
+   RENDER
+══════════════════════════════════════════ */
+function renderFares(sortMode) {
+  const sorted = [...allFares].sort((a, b) => {
+    if (sortMode === 'cheapest') return a.fare - b.fare;
+    if (sortMode === 'fastest')  return a.eta  - b.eta;
+    // Balanced
+    const sa = (a.fare/minFare) + (a.eta/minEta);
+    const sb = (b.fare/minFare) + (b.eta/minEta);
+    return sa - sb;
+  });
+
+  const sec = document.getElementById('faresSection');
+  sec.innerHTML = '';
+
+  if (sorted.length === 0) {
+    sec.innerHTML = `<div class="no-route">
+      <h3>No routes available</h3>
+      <p>Try changing your transport mode or finding a different route.</p>
+    </div>`;
+    return;
+  }
+
+  sorted.forEach((f, i) => {
+    const isBest = (sortMode==='cheapest' && f.isCheapest) ||
+                   (sortMode==='fastest'  && f.isFastest)  ||
+                   (sortMode==='balanced' && f.isBalanced);
+    const badgeLabel = sortMode==='cheapest' ? '💰 Best Value' :
+                       sortMode==='fastest'  ? '⚡ Fastest'   : '⚖️ Balanced';
+    const card = document.createElement('div');
+    card.className = `fare-card fade-up${isBest ? ' recommended' : ''}`;
+    card.style.animationDelay = `${i * 0.06}s`;
+    
+    // Change UI string if rental
+    const timeLabel = serviceType === 'rent' ? `${f.eta/60} Hours` : `~${formatTime(f.eta)} ETA`;
+    const subLabel = serviceType === 'rent' ? 'Duration' : 'ETA';
+
+    card.innerHTML = `
+      ${isBest ? `<div class="best-badge">${badgeLabel}</div>` : ''}
+      <div class="fare-icon" style="background:#00000008;border:1.5px solid #00000015;">${f.icon}</div>
+      <div class="fare-info">
+        <div class="fare-name">${f.label}</div>
+        <div class="fare-desc">${f.description}</div>
+        <div class="fare-meta">
+          <div class="fare-meta-item">⏱️ ${timeLabel}</div>
+          <div class="fare-meta-item">📏 ${f.distanceKm} km</div>
+          <div class="fare-meta-item">🪑 ${f.capacity}</div>
+        </div>
+      </div>
+      <div class="fare-right">
+        <div class="fare-amount" style="color:#000;">₹${f.fare}</div>
+        <div class="fare-eta">${timeLabel}</div>
+        <button class="btn-book" onclick="bookRide('${f.mode}',${f.fare},${f.eta},${f.distanceKm})">Book →</button>
+      </div>
+    `;
+    sec.appendChild(card);
+  });
+}
+
+function sortBy(s) {
+  currentSort = s;
+  document.querySelectorAll('.sort-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + s).classList.add('active');
+  renderFares(s);
+}
+
+/* ══════════════════════════════════════════
+   BOOK
+══════════════════════════════════════════ */
+let pendingRental = null;
+
+function bookRide(mode, fare, eta, dist) {
+  if (serviceType === 'rent') {
+    pendingRental = { mode, fare, eta, dist };
+    document.getElementById('rentalModal').classList.add('active');
+    return;
+  }
+  proceedBooking(mode, fare, eta, dist);
+}
+
+function closeRentalModal() {
+  document.getElementById('rentalModal').classList.remove('active');
+  pendingRental = null;
+}
+
+function confirmRental() {
+  const aadhar = document.getElementById('aadharInput').value.trim();
+  const dl = document.getElementById('dlInput').value.trim();
+  if (!aadhar || !dl) { showToast('Please provide both Aadhar and Driving License.'); return; }
+  
+  if (pendingRental) {
+    App.booking.rentalDetails = { aadhar, dl }; // save to standard booking object
+    proceedBooking(pendingRental.mode, pendingRental.fare, pendingRental.eta, pendingRental.dist);
+  }
+}
+
+function proceedBooking(mode, fare, eta, dist) {
+  const driver = getDriverForMode(mode);
+  App.trip = {
+    from, to, mode, fare, eta, dist,
+    date: date || '', time: time || '',
+    driver,
+    path: [from, to]
+  };
+  window.location.href = 'trip.html';
+}
+
+/* ══════════════════════════════════════════
+   TOAST
+══════════════════════════════════════════ */
+function showToast(msg) {
+  const el = document.getElementById('toastEl');
+  el.textContent = msg; el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// Replaced by initRoute inline hide
+</script>
+</body>
+</html>
