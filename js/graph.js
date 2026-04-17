@@ -203,7 +203,17 @@ function runDijkstra(start, end) {
     return { lat: LOCATIONS[name].lat, lng: LOCATIONS[name].lng };
   });
 
-  return { distance: distances[end], path_names: pathNames, path_coords: pathCoords };
+  const traffic_levels = ["Light", "Moderate", "Heavy"];
+  const multipliers = [1.0, 1.3, 1.8];
+  const t = Math.floor(Math.random() * 3);
+
+  return { 
+    distance: distances[end], 
+    path_names: pathNames, 
+    path_coords: pathCoords,
+    traffic_level: traffic_levels[t],
+    traffic_multiplier: multipliers[t]
+  };
 }
 
 // Export

@@ -7,6 +7,8 @@
 #include <cmath>
 #include <limits>
 #include <sstream>
+#include <ctime>
+#include <cstdlib>
 
 using namespace std;
 
@@ -149,9 +151,18 @@ int main(int argc, char* argv[]) {
     path.push_back(source);
     reverse(path.begin(), path.end());
 
+    srand(time(0));
+    int t = rand() % 3;
+    string traffic_levels[] = {"Light", "Moderate", "Heavy"};
+    double multipliers[] = {1.0, 1.3, 1.8};
+    string traffic_str = traffic_levels[t];
+    double traffic_mult = multipliers[t];
+
     // Generate JSON output
     cout << "{";
     cout << "\"distance\": " << dist[dest] << ", ";
+    cout << "\"traffic_level\": \"" << traffic_str << "\", ";
+    cout << "\"traffic_multiplier\": " << traffic_mult << ", ";
     cout << "\"path_names\": [";
     for (size_t i = 0; i < path.size(); ++i) {
         cout << "\"" << escapeJson(path[i]) << "\"";
